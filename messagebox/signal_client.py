@@ -26,7 +26,8 @@ DEVICE_NAME = "Button Box"
 CALL_TIMEOUT_S = 30
 MAX_LINE_BYTES = 64 * 1024 * 1024
 LINK_URI = re.compile(
-    r"sgnl://linkdevice\?uuid=[A-Za-z0-9_-]{8,128}&pub_key=[A-Za-z0-9%_.~+/=-]{20,256}"
+    r"sgnl://linkdevice\?uuid=[A-Za-z0-9%_.~+/=-]{8,128}&pub_key=[A-Za-z0-9%_.~+/=-]{20,256}"
+    r"(?:&capabilities=[a-z0-9,]{0,64})?"
 )
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 _ids = itertools.count(1)
@@ -291,8 +292,10 @@ def linked(*, rpc=call):
 def logged_out(*, rpc=call):
     """True when the server rejects the linked device (removed on the phone).
 
-    shortcut: signal-cli has no documented "unlinked" state; this matches its
-    authorization-failure text. Verify on hardware after removing the device.
+    Removing the device on the phone makes signal-cli drop the account (checked
+    with 0.14.10), which lands in not_linked. shortcut: the error-text match is a
+    fallback for an account the daemon still lists; upgrade if signal-cli adds
+    an explicit state.
     """
     try:
         selector, _own = account(rpc=rpc)

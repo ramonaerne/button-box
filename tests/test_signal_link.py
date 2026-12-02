@@ -144,7 +144,11 @@ class LinkingEngineSelectionTests(unittest.TestCase):
 
     def test_qr_is_rendered_only_for_link_uris(self):
         self.assertTrue(link_qr_data_url(LINK).startswith("data:image/svg+xml;base64,"))
-        for other in (None, "https://example.com", LINK + "<script>"):
+        # Shape signal-cli 0.14.10 really prints: encoded uuid plus capabilities.
+        real = ("sgnl://linkdevice?uuid=AbCdEfGh12345678%2BAbCdEfGh12&pub_key="
+                "BQabcdefghijklmnopqrstuvwxyz0123456789ABCDEF&capabilities=backup4,abc")
+        self.assertTrue(link_qr_data_url(real))
+        for other in (None, "https://example.com", LINK + "<script>", real + "&x=1"):
             with self.subTest(other=other):
                 self.assertIsNone(link_qr_data_url(other))
 

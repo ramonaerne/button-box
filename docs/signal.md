@@ -5,7 +5,8 @@ an existing Signal account (like Signal Desktop), using
 [signal-cli](https://github.com/AsamK/signal-cli). WhatsApp (`wacli`) and Cloud
 boxes are unaffected: the messenger is fixed per box in `/etc/messagebox/env`.
 
-Status: implemented and unit-tested; **not yet verified on a Raspberry Pi**.
+Status: implemented and unit-tested; the signal-cli protocol was checked on a
+laptop (2026-12-02, below); **not yet verified on a Raspberry Pi**.
 See [What still needs a hardware check](#what-still-needs-a-hardware-check).
 
 ## How it differs from WhatsApp
@@ -66,7 +67,9 @@ Open the setup page (or the dashboard). The "Link Signal" step shows
   starts Signal's link screen depends on the Signal app version; if it does not,
   photograph the QR code and scan the photo from a second screen.
 
-The link expires after a few minutes. Treat it like a password while it is
+The link expires after **2 minutes**, so send it only to someone holding the
+phone. An approval after that fails silently on the phone (no error, no new
+device): press **Show Signal link** again. Treat the link like a password while it is
 valid: anyone who opens it with their own Signal app could link the box to
 *their* account. It cannot give access to yours. The box never logs it.
 
@@ -110,15 +113,26 @@ shared validation accepts both formats on every box. Routing stays fail-closed:
 a Signal box marks a job for a WhatsApp chat as failed and never sends it, and
 wacli refuses Signal IDs.
 
+## Checked on a laptop
+
+signal-cli 0.14.10 on x86_64, driven through the box's own client code
+(2026-12-02, direct chat with one Android phone):
+
+- Linking by opening the link on the phone; the link lives 2 minutes.
+- A received voice note arrives as `audio/aac` with `isVoiceNote`, is already
+  stored under its attachment `id` (which includes the extension), and converts
+  into the play queue.
+- 🎧 reaction, an `.m4a` voice note sent from the box, and the delivered, read
+  and viewed receipts for it; the viewed receipt matches the sent message ID.
+- Removing the device on the phone: signal-cli drops the account, so
+  `logged_out` reports true and the relink watch sees "not authenticated".
+
 ## What still needs a hardware check
 
-- Memory and CPU of the signal-cli daemon on a Zero 2 W next to the box services.
-- Linking by QR and by opened link; the link's lifetime.
-- That a sent `.m4a` voice note plays as a voice note on Android and iPhone.
-- Receiving a voice note in a group and in a direct chat, and playing it.
-- Reply from the box, 🎧 reaction, listened notice from a "viewed" receipt.
-- Unlink from the box, removing the box on the phone, and the relink watch.
-  The "logged out" detection matches signal-cli's authorization-failure text;
-  it is marked as a shortcut in `messagebox/signal_client.py`.
+- Memory and CPU of the signal-cli daemon on a Zero 2 W next to the box services,
+  and that the pinned arm64 libsignal loads.
+- Linking by scanning the QR code from the setup page.
+- Receiving and playing a voice note in a group; iPhone senders.
+- Unlink from the box ("Link a different account").
 - Recipient refresh: the phone's contact and group sync arriving within the
   short receive window.
