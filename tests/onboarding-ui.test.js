@@ -459,3 +459,35 @@ test("Cloud local Settings navigation still loads and renders normal device sett
   expect(h.node("settings-status").textContent).toBe("");
   expect(h.calls.map(call=>call.url)).toEqual(["/api/settings"]);
 });
+
+test("signal boxes show the link, its QR code and Signal steps instead of a typed code", () => {
+  const h = harness();
+  h.context.document.body = {};
+  h.context.document.createTreeWalker = () => ({ nextNode: () => null });
+  h.context.MutationObserver = class { observe() {} };
+  h.context.NodeFilter = { SHOW_TEXT: 4 };
+  const link = "sgnl://linkdevice?uuid=AbCdEfGh12345678&pub_key=BQ%2Babcdefghijklmnopqrstuvwxyz0123";
+  vm.runInContext(`currentState = {mode: "HOME", transport: "signal", phase: "WHATSAPP_PENDING"};
+    applyWhatsAppState({...currentState, whatsapp: {status: "code_pending", pairing_code: null,
+      link_uri: "${link}", link_qr: "data:image/svg+xml;base64,AAAA", phone_hint: null,
+      eligible_count: 0, safe_error: null}})`, h.context);
+  expect(h.node("pairing-code").textContent).toBe(link);
+  expect(h.node("link-qr").hidden).toBe(false);
+  expect(h.node("link-qr").src).toBe("data:image/svg+xml;base64,AAAA");
+  expect(h.node("signal-steps").hidden).toBe(false);
+  expect(h.node("whatsapp-steps").hidden).toBe(true);
+  expect(h.node("copy-pairing-code").textContent).toBe("Copy link");
+  expect(h.node("whatsapp-phone").required).toBe(false);
+});
+
+test("whatsapp boxes keep the typed pairing code without a QR code", () => {
+  const h = harness();
+  vm.runInContext(`currentState = {mode: "HOME", transport: "wacli", phase: "WHATSAPP_PENDING"};
+    applyWhatsAppState({...currentState, whatsapp: {status: "code_pending", pairing_code: "ABCD EFGH",
+      link_uri: null, link_qr: null, phone_hint: null, eligible_count: 0, safe_error: null}})`, h.context);
+  expect(h.node("pairing-code").textContent).toBe("ABCD EFGH");
+  expect(h.node("link-qr").hidden).toBe(true);
+  expect(h.node("whatsapp-steps").hidden).toBe(false);
+  expect(h.node("signal-steps").hidden).toBe(true);
+  expect(h.node("copy-pairing-code").textContent).toBe("Copy code");
+});

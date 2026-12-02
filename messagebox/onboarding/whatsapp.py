@@ -1235,7 +1235,10 @@ class WhatsAppPairingClient:
         return self._request({"action": "status"})
 
     def start(self, phone):
-        return self._request({"action": "start", "phone": normalize_phone(phone)})
+        # None starts a Signal link, which needs no number.
+        return self._request(
+            {"action": "start", "phone": None if phone is None else normalize_phone(phone)}
+        )
 
     def cancel(self):
         return self._request({"action": "cancel"}, timeout=25)
@@ -1387,6 +1390,7 @@ class _PairingHandler(socketserver.StreamRequestHandler):
                 "recipient_matches_linked_account",
                 "recipient name is invalid",
                 "button_chat_taken",
+                "recipient_not_on_signal",
             }:
                 error = "pairing_request_failed"
             return self._respond({"ok": False, "error": error})
@@ -1407,13 +1411,21 @@ class _PairingServer(socketserver.ThreadingUnixStreamServer):
         super().__init__(path, _PairingHandler)
 
 
+def linking_engine():
+    """The account-linking engine for this box's messenger."""
+    if os.environ.get("MSGBOX_TRANSPORT") == "signal":
+        from messagebox.onboarding.signal_link import SignalLinkEngine
+        return SignalLinkEngine()
+    return PairingEngine()
+
+
 def serve(socket_path=SOCKET_PATH):
     socket_path = Path(socket_path)
     socket_path.parent.mkdir(parents=True, exist_ok=True)
     if socket_path.is_symlink():
         raise PairingError("symlinked_socket_rejected")
     socket_path.unlink(missing_ok=True)
-    server = _PairingServer(str(socket_path), PairingEngine())
+    server = _PairingServer(str(socket_path), linking_engine())
     os.chmod(socket_path, 0o660)
     group_name = os.environ.get("MSGBOX_PAIRING_SOCKET_GROUP", "messagebox-onboarding")
     os.chown(socket_path, -1, grp.getgrnam(group_name).gr_gid)

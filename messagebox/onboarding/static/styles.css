@@ -402,6 +402,8 @@ button.compact { min-height: 2.5rem; padding: 0.45rem 0.8rem; }
 .activity-row { display: grid; gap: 0.75rem; }
 .activity-row audio { width: 100%; }
 
+.pairing-code.link { font-size: 0.85rem; letter-spacing: 0; word-break: break-all; }
+.link-qr { display: block; width: min(16rem, 100%); margin: 0 auto 1rem; image-rendering: pixelated; }
 .steps { margin: 0 0 2rem; padding-left: 1.4rem; color: var(--muted); line-height: 1.55; }
 .steps li { margin: 0.75rem 0; padding-left: 0.35rem; }
 

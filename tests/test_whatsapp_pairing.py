@@ -927,7 +927,11 @@ class WhatsAppFrontendAndServiceContractTests(unittest.TestCase):
         self.assertIn(
             "recipients, Family card mappings, listener profiles, and voice-test state", html
         )
-        self.assertNotIn("QR code", html)
+        # WhatsApp pairs by code; only the Signal link elements show a QR code.
+        whatsapp_html = re.sub(
+            r'<ol class="steps" id="signal-steps".*?</ol>|<img id="link-qr"[^>]*>', "", html, flags=re.S
+        )
+        self.assertNotIn("QR code", whatsapp_html)
         self.assertNotIn("qr_code", script.lower())
         self.assertNotIn("@s.whatsapp.net", html + script)
         self.assertNotIn("@g.us", html + script)

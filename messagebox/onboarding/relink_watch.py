@@ -1,4 +1,4 @@
-"""Re-enter setup on the current Wi-Fi when WhatsApp logs a channel box out.
+"""Re-enter setup on the current Wi-Fi when WhatsApp or Signal logs a channel box out.
 
 Runs as root from messagebox-relink-watch.timer. A box WhatsApp has logged out
 can neither send nor receive, and channel boxes have no dashboard, so setup is
@@ -9,9 +9,12 @@ pairs again. Only clean "not authenticated" answers count, twice in a row.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+from messagebox import signal_client
 
 from messagebox.contacts import configured_channels
 from messagebox.onboarding.paths import (
@@ -47,9 +50,16 @@ def authenticated(run):
     return value if isinstance(value, bool) else None
 
 
+def signal_authenticated(rpc=signal_client.call):
+    """The Signal counterpart: root may use the daemon's private socket."""
+    state = signal_client.logged_out(rpc=rpc)
+    return None if state is None else not state
+
+
 def check(
     *,
     run=subprocess.run,
+    signal_rpc=signal_client.call,
     reset=perform_reset,
     channels=None,
     count_path=COUNT_PATH,
@@ -59,7 +69,10 @@ def check(
     channels = configured_channels() if channels is None else channels
     if not channels or Path(enabled_path).exists() or not Path(configured_path).is_file():
         return "skipped"
-    state = authenticated(run)
+    if os.environ.get("MSGBOX_TRANSPORT") == "signal":
+        state = signal_authenticated(signal_rpc)
+    else:
+        state = authenticated(run)
     count_path = Path(count_path)
     if state is True:
         count_path.unlink(missing_ok=True)
