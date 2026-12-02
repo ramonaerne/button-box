@@ -48,6 +48,7 @@ messagebox/onboarding/recipients.py
 messagebox/onboarding/relink_watch.py
 messagebox/onboarding/reset.py
 messagebox/onboarding/setup_lamp.py
+messagebox/onboarding/signal_link.py
 messagebox/onboarding/state.py
 messagebox/onboarding/static/app.js
 messagebox/onboarding/static/clipboard.js
@@ -66,6 +67,8 @@ messagebox/remote_access.py
 messagebox/runtime_paths.py
 messagebox/send_limit.py
 messagebox/settings.py
+messagebox/signal_client.py
+messagebox/signal_runtime.py
 messagebox/software.py
 messagebox/sound_pack.py
 messagebox/speaker.py
@@ -679,6 +682,7 @@ systemd/messagebox-nfc.service
 systemd/messagebox-poller.service
 systemd/messagebox-relink-watch.service
 systemd/messagebox-relink-watch.timer
+systemd/messagebox-signal.service
 systemd/messagebox-sync.service
 systemd/messagebox-update-bootstrap.service
 systemd/messagebox-update-controller.service

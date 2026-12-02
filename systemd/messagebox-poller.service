@@ -16,7 +16,7 @@ EnvironmentFile=-/run/messagebox-audio/audio.env
 Environment=HOME=/var/lib/messagebox
 Environment=WACLI_STORE_DIR=/var/lib/messagebox/wacli
 UMask=0077
-ExecStartPre=/bin/sh -c 'if [ "$MSGBOX_TRANSPORT" = cloud ]; then exit 0; fi; test -x /usr/local/bin/wacli'
+ExecStartPre=/bin/sh -c 'case "$MSGBOX_TRANSPORT" in cloud) exit 0;; signal) exec test -x /usr/local/bin/signal-cli;; esac; test -x /usr/local/bin/wacli'
 ExecStart=/usr/bin/python3 -m messagebox.voicepoll
 Restart=always
 RestartSec=5

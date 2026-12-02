@@ -1,0 +1,124 @@
+# Signal transport
+
+A box can use Signal instead of WhatsApp. It becomes a **linked device** of
+an existing Signal account (like Signal Desktop), using
+[signal-cli](https://github.com/AsamK/signal-cli). WhatsApp (`wacli`) and Cloud
+boxes are unaffected: the messenger is fixed per box in `/etc/messagebox/env`.
+
+Status: implemented and unit-tested; **not yet verified on a Raspberry Pi**.
+See [What still needs a hardware check](#what-still-needs-a-hardware-check).
+
+## How it differs from WhatsApp
+
+| | WhatsApp (`wacli`) | Signal (`signal-cli`) |
+| --- | --- | --- |
+| Linking | 8-character code typed on the phone | QR code scanned by the phone, or a `sgnl://linkdevice` link sent to and opened on the phone |
+| Logout rule | phone offline ~14 days | phone offline 30 days; the box itself inactive 45 days |
+| Receiving | `wacli sync` + poller | one subscription to the signal-cli daemon, attachments delivered with the message |
+| Voice note format sent | Ogg/Opus | AAC in MP4 (`.m4a`), sent with signal-cli's voice-note flag |
+| "Played" for the sender | 🎧 reaction | 🎧 reaction (same) |
+| Listened notices on the box | WhatsApp "played" receipts via webhook | Signal "viewed" receipts (only if the listener has read receipts on) |
+| "Recording…" while recording | yes | none (Signal has no recording indicator) |
+
+## Install
+
+Signal needs Java 25 (`openjdk-25-jre-headless` from Debian trixie), the pinned
+signal-cli release, and an arm64 build of signal-cli's native crypto library.
+signal-cli ships that library for x86_64 only. The install script takes the
+aarch64 build of the exact matching version from
+[exquo/signal-libs-build](https://github.com/exquo/signal-libs-build), which the
+signal-cli wiki links to. It is a third-party binary, so the script refuses it
+unless its SHA-256 matches the pinned value. All downloads are checksum-pinned
+in `scripts/install/signal-cli.sh`.
+
+1. Install the box as usual (`scripts/setup.sh`).
+2. Set the messenger and rerun setup, which then also installs signal-cli:
+
+   ```sh
+   sudo sed -i 's/^MSGBOX_TRANSPORT=.*/MSGBOX_TRANSPORT=signal/' /etc/messagebox/env
+   ./scripts/setup.sh
+   ```
+
+   `./scripts/install/signal-cli.sh` can also be run on its own.
+3. `messagebox-signal.service` runs the signal-cli daemon in setup and runtime
+   alike. Account keys live in `/var/lib/messagebox/signal-cli` (`messagebox`
+   only, mode 0700). Never copy that directory off the box or into logs. The
+   daemon listens only on `/run/messagebox-signal/socket`.
+
+The service caps the Java heap at 192 MB for 512 MB boards. If it runs out of
+memory, raise `-Xmx` with a drop-in:
+
+```sh
+sudo systemctl edit messagebox-signal.service
+# [Service]
+# Environment="JAVA_OPTS=-Xmx256m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+```
+
+## Link the box
+
+Open the setup page (or the dashboard). The "Link Signal" step shows
+**Show Signal link**, then a QR code and the link as text.
+
+- **Phone nearby:** in Signal on the phone, open Settings → Linked devices →
+  Link new device and scan the QR code.
+- **Phone elsewhere:** copy the link, send it to that phone through another
+  channel and open it there. Whether opening a link (rather than scanning)
+  starts Signal's link screen depends on the Signal app version; if it does not,
+  photograph the QR code and scan the photo from a second screen.
+
+The link expires after a few minutes. Treat it like a password while it is
+valid: anyone who opens it with their own Signal app could link the box to
+*their* account. It cannot give access to yours. The box never logs it.
+
+After linking, the box lists your Signal groups first, then contacts (up to 10).
+signal-cli gives no "most recent" order, so add people missing from the list by
+phone number; the box looks the number up on Signal.
+
+## Switch an existing box from WhatsApp
+
+Recipients and button bindings are WhatsApp chat IDs, which a Signal box
+refuses to send to. Clear them before switching:
+
+```sh
+sudo messageboxctl stop
+sudo rm -f /var/lib/messagebox/state/contacts.json \
+  /var/lib/messagebox/state/recipient-onboarding.json
+sudo sed -i 's/^MSGBOX_TRANSPORT=.*/MSGBOX_TRANSPORT=signal/' /etc/messagebox/env
+./scripts/setup.sh
+```
+
+Then reopen setup (on a channel box: the [full reset](channel-box.md#setup-and-changes)
+gesture), link Signal and bind the buttons again. The old WhatsApp link is not
+removed; unlink "Button Box" in WhatsApp on the phone if you no longer need it.
+
+## Unlinking and logout
+
+"Link a different account" unregisters the box and deletes its local Signal
+data. Also remove "Button Box" under Linked devices on the phone; only the phone
+can remove a linked device from the account.
+
+On channel boxes `messagebox-relink-watch.timer` asks the daemon every 5
+minutes. Two clear "not linked" answers in a row (the phone removed the box, or
+Signal unlinked it after 30 days without the phone) reopen setup on the current
+Wi-Fi, as for WhatsApp. A daemon that is down counts as unknown, never as logged out.
+
+## Chat IDs
+
+`contacts.json` stores Signal chats as `<ACI UUID>@signal` (people) and
+`<64 hex characters>@signal.group` (the 32-byte group ID, hex encoded). The
+shared validation accepts both formats on every box. Routing stays fail-closed:
+a Signal box marks a job for a WhatsApp chat as failed and never sends it, and
+wacli refuses Signal IDs.
+
+## What still needs a hardware check
+
+- Memory and CPU of the signal-cli daemon on a Zero 2 W next to the box services.
+- Linking by QR and by opened link; the link's lifetime.
+- That a sent `.m4a` voice note plays as a voice note on Android and iPhone.
+- Receiving a voice note in a group and in a direct chat, and playing it.
+- Reply from the box, 🎧 reaction, listened notice from a "viewed" receipt.
+- Unlink from the box, removing the box on the phone, and the relink watch.
+  The "logged out" detection matches signal-cli's authorization-failure text;
+  it is marked as a shortcut in `messagebox/signal_client.py`.
+- Recipient refresh: the phone's contact and group sync arriving within the
+  short receive window.

@@ -79,6 +79,9 @@ moment with `sudo systemctl start messagebox-dash` (stop it again, or reboot).
 
 ## WhatsApp logout recovery
 
+Signal boxes follow the same steps with a QR code or link instead of a
+code; see [signal.md](signal.md#unlinking-and-logout).
+
 WhatsApp logs the box out when the box account's phone has been offline for
 about 14 days, and occasionally for other reasons. Keep that phone online.
 

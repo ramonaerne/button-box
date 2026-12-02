@@ -52,8 +52,10 @@ checks still matter: run the per-unit acceptance before a box leaves.
 
 ## Status
 
-Developed and tested on one Raspberry Pi Zero 2 W. WhatsApp only (via `wacli`);
-Signal is deferred. This fork is not submitted upstream.
+Developed and tested on one Raspberry Pi Zero 2 W with WhatsApp (via `wacli`).
+Signal (via `signal-cli`) can replace WhatsApp per box; it is implemented but
+not yet verified on hardware: see [docs/signal.md](docs/signal.md). This fork
+is not submitted upstream.
 
 The fork's changes were developed with AI assistance (Claude) and reviewed and
 tested on hardware by the maintainer.

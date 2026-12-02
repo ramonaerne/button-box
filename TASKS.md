@@ -58,8 +58,8 @@ tracks it as `fork/release/v0.3.16`), not `main`. Facts that changed versus
 
 1. **WhatsApp linked-device logout.** If the box account's phone is offline
    for about 14 days, the box is logged out. The builder keeps that phone and
-   must open WhatsApp regularly. Signal (`signal-cli` as the primary device)
-   would remove this, but its memory use on 512 MB is unchecked.
+   must open WhatsApp regularly. The Signal transport (D21) relaxes this to
+   30 days; its memory use on 512 MB is unchecked.
 2. **Unofficial client.** `wacli` use can get the number banned. The box
    account must be a dedicated, expendable number.
 3. **Upstream divergence.** No PRs (D16), so pulling later upstream fixes
@@ -92,6 +92,7 @@ tracks it as `fork/release/v0.3.16`), not `main`. Facts that changed versus
 | D16 | (2026-11-28) Replaces D2: no upstream PRs. The fork has drifted (Pi changes, new features) and stays a fork. T0 and T4 are dropped; "(upstream)" labels below are historical. Per-reply limit (D15) is final; no per-day limit. Signal stays deferred. |
 | D17 | (2026-11-28) Replaces D7, D8, D9, D12, D13: each button is bound to its own WhatsApp group. "Reassigning" means changing the group's members on a phone. Binding happens in the setup page (replacing recipient + NFC steps) or the runtime dashboard, without box confirmation (accepted risk until the dashboard-off plan). Setup is redone after a reset: hotspot, Wi-Fi, WhatsApp, buttons. |
 | D20 | (2026-11-28) Channel boxes: a tap with nothing waiting replays the button's newest played message (any number of times). Waiting messages still come first; a replay changes no archive, receipt or send limit; nothing kept means silence, as before. |
+| D21 | (2026-12-02) Replaces D5: a box uses WhatsApp or Signal, fixed by `MSGBOX_TRANSPORT` in `/etc/messagebox/env`. Signal boxes are a linked device of the builder's Signal account (signal-cli daemon); linking shows a QR code and a copyable `sgnl://linkdevice` link in the setup page and dashboard. Played feedback stays the 🎧 reaction. See docs/signal.md. |
 | D19 | (2026-11-28) Replaces the press-to-send step on channel boxes: with review on, the replay is the decision. A press during the replay deletes it at once ("deleted" cue, no press beep); a replay heard to the end sends. Nothing to remember after the replay; single-button boxes keep press-to-send. |
 | D18 | (2026-11-28) Channel boxes run without the dashboard after setup. Changes mean a full reset and setup again; otherwise the developer uses SSH from the LAN (`sudo systemctl start messagebox-dash` for a temporary dashboard). Replaces the time-windowed dashboard idea; T13 is moot for this box. |
 | D15 | (2026-11-26) Replaces the one-turn rule: up to N sends per channel between replies, N set in the dashboard (off/1/2/3/5, default off). Reset when a newer reply is **played**, not just received. Per channel. Limit reached → wait tone only, mic stays closed. Not a security boundary: the dashboard has no login. |
@@ -342,5 +343,5 @@ This is not obvious to a first-time user (see T12).
 
 ### Later / reassess
 
-- Signal via `signal-cli` as the primary device (removes the phone
-  dependency). First check memory use on a Zero 2 W.
+- Signal transport (D21): verify on a Zero 2 W, starting with memory use.
+  Checklist in docs/signal.md.
