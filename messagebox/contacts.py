@@ -34,6 +34,12 @@ ENV_FILE = Path("/etc/messagebox/env")
 _GROUP_JID = re.compile(r"^[0-9]+(?:-[0-9]+)?@g\.us$")
 _PERSON_JID = re.compile(r"^[0-9]+@s\.whatsapp\.net$")
 _BOX_JID = re.compile(r"^box:[A-Za-z0-9:._-]{1,240}$")
+# Signal chats on signal-transport boxes: a person's ACI (UUID) and a hex
+# encoded 32-byte group ID. Lower case only, so JID normalization stays lossless.
+SIGNAL_PERSON_JID = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}@signal$"
+)
+SIGNAL_GROUP_JID = re.compile(r"^[0-9a-f]{64}@signal\.group$")
 _UID = re.compile(r"^[0-9A-F]+$")
 _LEGACY_ROOT_KEYS = {"version", "revision", "contacts", "listeners"}
 _V2_ROOT_KEYS = _LEGACY_ROOT_KEYS | {"default_recipient"}
@@ -69,11 +75,23 @@ def _chat_kind(value: object) -> str:
         raise ContactError("contact JID is invalid")
     if _BOX_JID.fullmatch(value):
         return "box"
-    if _GROUP_JID.fullmatch(value):
+    if _GROUP_JID.fullmatch(value) or SIGNAL_GROUP_JID.fullmatch(value):
         return "group"
-    if _PERSON_JID.fullmatch(value):
+    if _PERSON_JID.fullmatch(value) or SIGNAL_PERSON_JID.fullmatch(value):
         return "person"
     raise ContactError("contact JID is invalid")
+
+
+def chat_kind(value: object) -> str:
+    """Return person, group or box for a valid chat JID; raise ContactError otherwise."""
+    return _chat_kind(value)
+
+
+def phone_label(jid: str) -> str | None:
+    """Return +digits for a WhatsApp direct chat; Signal IDs carry no number."""
+    if isinstance(jid, str) and _PERSON_JID.fullmatch(jid):
+        return f"+{jid.split('@', 1)[0]}"
+    return None
 
 
 def _clean_chat_jid(value: object) -> str:
@@ -738,7 +756,8 @@ def _parser() -> argparse.ArgumentParser:
         description="Manage Button Box contacts and NFC cards.",
         epilog=(
             "CHAT_JID must be exact, for example: group 123456789@g.us; "
-            "direct chat 15551234567@s.whatsapp.net"
+            "direct chat 15551234567@s.whatsapp.net. Signal boxes use "
+            "<ACI UUID>@signal and <hex group ID>@signal.group"
         ),
     )
     commands = parser.add_subparsers(dest="command", required=True)
