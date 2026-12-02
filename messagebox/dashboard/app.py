@@ -58,7 +58,9 @@ from messagebox.listened_receipts import (
     valid_webhook_signature,
 )
 from messagebox.onboarding.recipients import RecipientError, RecipientSetup
-from messagebox.onboarding.whatsapp import PairingEngine, PairingError, normalize_phone
+from messagebox.onboarding.signal_link import link_qr_data_url
+from messagebox.onboarding.whatsapp import PairingError, linking_engine, normalize_phone
+from messagebox import signal_client
 from messagebox.played_history import (
     list_played_history,
     played_history_lock,
@@ -175,7 +177,7 @@ def pairing_engine():
     global _PAIRING_ENGINE
     with PAIRING_ENGINE_LOCK:
         if _PAIRING_ENGINE is None:
-            _PAIRING_ENGINE = PairingEngine()
+            _PAIRING_ENGINE = linking_engine()
         return _PAIRING_ENGINE
 
 
@@ -274,18 +276,21 @@ def runtime_state():
             first_message_ready = recipient_state.get("status") == "complete"
         except (OSError, RecipientError):
             pass
-        try:
-            result = subprocess.run(
-                [WACLI_BIN, "--read-only", "--json", "auth", "status"],
-                capture_output=True,
-                check=False,
-                text=True,
-                timeout=3,
-            )
-            status = json.loads(result.stdout) if result.returncode == 0 else {}
-            whatsapp_connected = whatsapp_authenticated(status)
-        except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
-            pass
+        if signal_mode():
+            whatsapp_connected = signal_client.linked() is True
+        else:
+            try:
+                result = subprocess.run(
+                    [WACLI_BIN, "--read-only", "--json", "auth", "status"],
+                    capture_output=True,
+                    check=False,
+                    text=True,
+                    timeout=3,
+                )
+                status = json.loads(result.stdout) if result.returncode == 0 else {}
+                whatsapp_connected = whatsapp_authenticated(status)
+            except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
+                pass
     # Standalone test-message proof cannot establish cloud message acceptance.
     return {
         "mode": "RUNTIME",
@@ -347,7 +352,24 @@ def contacts_store():
     return ContactStore(CONTACTS_FILE)
 
 
+def signal_mode():
+    return os.environ.get("MSGBOX_TRANSPORT") == "signal"
+
+
+def whatsapp_state_payload(state):
+    """Add the QR image for a pending Signal link; WhatsApp states pass through."""
+    if state.get("link_uri"):
+        return {**state, "link_qr": link_qr_data_url(state["link_uri"])}
+    return state
+
+
 def force_refresh_whatsapp_chats():
+    if signal_mode():
+        try:
+            signal_client.request_sync()
+        except signal_client.SignalError as exc:
+            raise RuntimeError("Signal refresh failed") from exc
+        return
     result = subprocess.run(
         [
             WACLI_BIN, "--json", "--lock-wait", "10s", "sync", "--once",
@@ -363,6 +385,12 @@ def force_refresh_whatsapp_chats():
 
 def discover_whatsapp_chats():
     """Return sanitized direct and group chats supported by ContactStore."""
+    if signal_mode():
+        try:
+            found = signal_client.chats()
+        except signal_client.SignalError as exc:
+            raise RuntimeError("could not read Signal chats") from exc
+        return [{**chat, "last_active": None, "discovered": True} for chat in found]
     result = subprocess.run(
         [WACLI_BIN, "--read-only", "--json", "--full", "chats", "list", "--limit", "200"],
         capture_output=True,
@@ -1239,7 +1267,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, json.dumps(settings_payload()))
         if url.path == "/api/whatsapp":
             try:
-                return self._send(200, json.dumps(pairing_engine().public_state()))
+                return self._send(200, json.dumps(whatsapp_state_payload(pairing_engine().public_state())))
             except (OSError, PairingError):
                 return self._send(503, json.dumps({"error": "WhatsApp status is unavailable"}))
         if url.path == "/api/recipients":
@@ -1377,7 +1405,8 @@ class Handler(BaseHTTPRequestHandler):
                 if url.path == "/whatsapp/pair/start":
                     if set(payload) != {"phone"}:
                         raise PairingError("phone_number_invalid")
-                    result = engine.start(normalize_phone(payload["phone"]))
+                    # A Signal link needs no number; the form field is ignored.
+                    result = engine.start(None if signal_mode() else normalize_phone(payload["phone"]))
                 elif url.path == "/whatsapp/pair/cancel":
                     if payload:
                         raise PairingError("pairing_request_invalid")
@@ -1387,7 +1416,8 @@ class Handler(BaseHTTPRequestHandler):
                         raise PairingError("unlink_confirmation_required")
                     result = engine.relink()
                 phase = "WHATSAPP_READY" if result.get("status") == "ready" else "WHATSAPP_PENDING"
-                return self._send(200, json.dumps({"mode": "RUNTIME", "phase": phase, "whatsapp": result}))
+                return self._send(200, json.dumps({"mode": "RUNTIME", "phase": phase,
+                                                   "whatsapp": whatsapp_state_payload(result)}))
             except PairingError as exc:
                 code = 400 if str(exc) in {"phone_number_invalid", "unlink_confirmation_required"} else 409
                 return self._send(code, json.dumps({"error": str(exc).replace("_", " ")}))

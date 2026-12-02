@@ -248,6 +248,11 @@ class ReceiptStore:
             return None
         return payload
 
+    def tracked_chat(self, whatsapp_id: str) -> str | None:
+        """Chat a tracked send went to; Signal receipts name only the listener."""
+        tracked = self._tracked((whatsapp_id or "").strip())
+        return (canonical_jid(tracked.get("chat")) or None) if tracked else None
+
     def ingest_played(
         self,
         payload: dict,

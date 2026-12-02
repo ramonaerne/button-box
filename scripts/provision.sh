@@ -85,6 +85,8 @@ rsync -azR \
   "$REPO_DIR/./messagebox/listened_receipts.py" \
   "$REPO_DIR/./messagebox/message_age.py" \
   "$REPO_DIR/./messagebox/played_history.py" \
+  "$REPO_DIR/./messagebox/signal_client.py" \
+  "$REPO_DIR/./messagebox/signal_runtime.py" \
   "$REPO_DIR/./messagebox/nfc.py" \
   "$REPO_DIR/./messagebox/nfc_state.py" \
   "$REPO_DIR/./messagebox/runtime_paths.py" \
@@ -113,6 +115,7 @@ rsync -azR \
   "$REPO_DIR/./messagebox/onboarding/state.py" \
   "$REPO_DIR/./messagebox/onboarding/voice_gate.py" \
   "$REPO_DIR/./messagebox/onboarding/whatsapp.py" \
+  "$REPO_DIR/./messagebox/onboarding/signal_link.py" \
   "$REPO_DIR/./messagebox/onboarding/static/app.js" \
   "$REPO_DIR/./messagebox/onboarding/static/clipboard.js" \
   "$REPO_DIR/./messagebox/onboarding/static/cloud-connect.html" \

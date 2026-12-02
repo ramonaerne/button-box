@@ -35,6 +35,7 @@ from messagebox.onboarding.state import (
     StateError,
     StateStore,
 )
+from messagebox.onboarding.signal_link import link_qr_data_url
 from messagebox.onboarding.whatsapp import (
     SAFE_ERRORS as WHATSAPP_SAFE_ERRORS,
     PairingError,
@@ -64,7 +65,7 @@ _CANONICAL_HOST = re.compile(
 )
 _HEX_PSK = re.compile(r"[0-9a-fA-F]{64}\Z")
 _PERCENT_ESCAPE = re.compile(br"%(?![0-9A-Fa-f]{2})")
-_PHONE_HINT = re.compile(r"WhatsApp number ending in [0-9]{4}\Z")
+_PHONE_HINT = re.compile(r"(?:WhatsApp|Signal) number ending in [0-9]{4}\Z")
 _RECIPIENT_TOKEN = re.compile(r"[A-Za-z0-9_-]{16,64}\Z")
 _OPEN_SECURITY = frozenset({"open", "unencrypted", "none"})
 _PROTECTED_SECURITY = frozenset(
@@ -442,6 +443,7 @@ def create_app(
     whatsapp = whatsapp_client or WhatsAppPairingClient()
     cloud = cloud_claim
     cloud_mode = os.environ.get("MSGBOX_TRANSPORT") == "cloud"
+    signal_mode = os.environ.get("MSGBOX_TRANSPORT") == "signal"
 
     def claim_client():
         nonlocal cloud
@@ -519,6 +521,8 @@ def create_app(
             return {
                 "status": "idle",
                 "pairing_code": None,
+                "link_uri": None,
+                "link_qr": None,
                 "phone_hint": None,
                 "eligible_count": 0,
                 "safe_error": None,
@@ -529,6 +533,8 @@ def create_app(
             return {
                 "status": "failed",
                 "pairing_code": None,
+                "link_uri": None,
+                "link_qr": None,
                 "phone_hint": None,
                 "eligible_count": 0,
                 "safe_error": "PAIRING_UNAVAILABLE",
@@ -568,11 +574,17 @@ def create_app(
                 code = normalize_pair_code(code)
             except PairingError as exc:
                 raise PairingError("pairing_response_invalid") from exc
+        link_uri = worker.get("link_uri") if status == "code_pending" else None
+        link_qr = link_qr_data_url(link_uri) if link_uri is not None else None
+        if link_uri is not None and link_qr is None:
+            raise PairingError("pairing_response_invalid")
         if status == "ready" and state["phase"] == WHATSAPP_PENDING:
             state = store.mark_whatsapp_ready(WHATSAPP_PROOFS)
         return {
             "status": status,
             "pairing_code": code if status == "code_pending" else None,
+            "link_uri": link_uri,
+            "link_qr": link_qr,
             "phone_hint": hint if status == "ready" else None,
             "eligible_count": count if status == "ready" else 0,
             "safe_error": error,
@@ -619,6 +631,7 @@ def create_app(
             "box_id": read_box_id(),
             "safe_error": state["safe_error"],
             "mode": selected_mode,
+            "transport": "signal" if signal_mode else "wacli",
             "whatsapp": whatsapp_state,
             "recipient_setup": recipient_setup,
             "nfc_setup": nfc_setup,
@@ -1101,7 +1114,8 @@ def create_app(
                 if store.load()["phase"] != WHATSAPP_PENDING:
                     raise RequestError("409 Conflict", "WhatsApp pairing cannot start now")
                 try:
-                    phone = normalize_phone(document["phone"])
+                    # A Signal link needs no number; the form field is ignored.
+                    phone = None if signal_mode else normalize_phone(document["phone"])
                     whatsapp.start(phone)
                 except PairingError as exc:
                     if str(exc) == "phone_number_invalid":
@@ -1232,6 +1246,10 @@ def create_app(
                         raise RequestError(
                             "409 Conflict",
                             "Choose someone else—the linked WhatsApp account cannot be its own recipient",
+                        ) from exc
+                    if str(exc) == "recipient_not_on_signal":
+                        raise RequestError(
+                            "409 Conflict", "That number is not registered on Signal"
                         ) from exc
                     if str(exc) == "recipient name is invalid":
                         raise RequestError(

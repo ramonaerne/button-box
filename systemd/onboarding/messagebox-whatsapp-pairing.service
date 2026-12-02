@@ -14,6 +14,8 @@ SupplementaryGroups=messagebox
 WorkingDirectory=/opt/messagebox
 Environment=HOME=/var/lib/messagebox
 Environment=MSGBOX_PAIRING_SOCKET_GROUP=messagebox-onboarding
+# MSGBOX_TRANSPORT selects WhatsApp pairing or Signal linking.
+EnvironmentFile=/etc/messagebox/env
 UMask=0077
 RuntimeDirectory=messagebox-whatsapp-pairing
 RuntimeDirectoryMode=0750

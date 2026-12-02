@@ -23,13 +23,13 @@ ONBOARDING_DATA_DIR=/var/lib/messagebox-onboarding
 SETTINGS_DIR=/var/lib/messagebox-settings
 CLOUD_DIR=/var/lib/messagebox-cloud
 SSH_TARGET=${MESSAGEBOX_SSH_TARGET:-}
-PACKAGE_PYTHON="controller_selector.py controller_slots.py __init__.py device_http.py software.py cloud_update.py maintenance.py cloud_boot_repair.py cloud_device.py cloud_claim.py cloud_runtime.py cloud_quiet.py audio_requests.py cloud_events.py cloud_voice.py cloud_setup.py speaker.py sound_pack.py qrcodegen.py button_send.py mic_capture.py contacts.py guided_reply.py identity.py listened_receipts.py message_age.py played_history.py
+PACKAGE_PYTHON="controller_selector.py controller_slots.py __init__.py device_http.py software.py cloud_update.py maintenance.py cloud_boot_repair.py cloud_device.py cloud_claim.py cloud_runtime.py cloud_quiet.py audio_requests.py cloud_events.py cloud_voice.py cloud_setup.py speaker.py sound_pack.py qrcodegen.py button_send.py mic_capture.py contacts.py guided_reply.py identity.py listened_receipts.py message_age.py played_history.py signal_client.py signal_runtime.py
 nfc.py nfc_state.py runtime_paths.py remote_access.py settings.py tailnet.py voicepoll.py wifi_change.py wifi_watchdog.py event_log.py"
 DASHBOARD_PYTHON="dashboard/__init__.py dashboard/app.py"
 ONBOARDING_PYTHON="onboarding/__init__.py onboarding/app.py onboarding/activity.py
 onboarding/comitup_adapter.py onboarding/connectivity.py onboarding/initialize.py
 onboarding/completion.py onboarding/mode.py onboarding/nfc.py onboarding/paths.py onboarding/recipients.py onboarding/reset.py onboarding/state.py
-onboarding/voice_gate.py onboarding/whatsapp.py"
+onboarding/voice_gate.py onboarding/whatsapp.py onboarding/signal_link.py"
 STATIC_ASSETS="onboarding/static/app.js onboarding/static/clipboard.js onboarding/static/wifi-handoff.js onboarding/static/cloud-connect.html onboarding/static/cloud-connect.js onboarding/static/cloud-local.html onboarding/static/cloud-local.js onboarding/static/index.html onboarding/static/styles.css"
 
 case "$SSH_TARGET" in
@@ -64,6 +64,7 @@ for path in \
   scripts/install/messagebox-mode-migrate.py \
   scripts/install/nfc.sh \
   scripts/install/wacli.sh \
+  scripts/install/signal-cli.sh \
   scripts/commands/messagebox-comitup-state \
   scripts/commands/messagebox-contact \
   scripts/commands/messagebox-init-wifi-onboarding \
@@ -78,6 +79,7 @@ for path in \
   systemd/messagebox-button.service \
   systemd/messagebox-audio-detect.service \
   systemd/messagebox-sync.service \
+  systemd/messagebox-signal.service \
   systemd/messagebox-poller.service \
   systemd/messagebox-dash.service \
   systemd/messagebox-wifi-change.service \
@@ -158,6 +160,7 @@ for unit in \
   messagebox.target \
   messagebox-button.service \
   messagebox-sync.service \
+  messagebox-signal.service \
   messagebox-poller.service \
   messagebox-dash.service \
   messagebox-nfc.service \
@@ -262,7 +265,8 @@ sudo install -d -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0700 \
   "$DATA_DIR/outbox" \
   "$DATA_DIR/queue" \
   "$DATA_DIR/state" \
-  "$DATA_DIR/wacli"
+  "$DATA_DIR/wacli" \
+  "$DATA_DIR/signal-cli"
 
 for name in $PACKAGE_PYTHON $DASHBOARD_PYTHON $ONBOARDING_PYTHON; do
   sudo install -o root -g root -m 0644 \
@@ -348,6 +352,10 @@ for source in "$REPO_DIR/sounds/ringtones"/*.wav "$REPO_DIR/sounds/ringtones"/*.
   sudo install -o root -g root -m 0644 "$source" "$APP_DIR/ringtones/$(basename "$source")"
 done
 "$SCRIPT_DIR/install/wacli.sh"
+# Signal boxes (MSGBOX_TRANSPORT=signal in the private env) also need signal-cli.
+if sudo grep -qx 'MSGBOX_TRANSPORT=signal' "$CONFIG_DIR/env"; then
+  "$SCRIPT_DIR/install/signal-cli.sh"
+fi
 
 # Stage the selector inputs before Comitup installation. The package installer
 # preserves the selected legacy link while onboarding is armed; migration then
@@ -379,7 +387,7 @@ MODE_GENERATOR_STAGE=
 sudo install -d -o root -g root -m 0755 /usr/lib/messagebox
 sudo install -o root -g root -m 0644 \
   "$REPO_DIR/scripts/install/audio_config.py" /usr/lib/messagebox/audio_config.py
-for name in messagebox-button messagebox-sync messagebox-poller messagebox-dash messagebox-audio-detect; do
+for name in messagebox-button messagebox-sync messagebox-signal messagebox-poller messagebox-dash messagebox-audio-detect; do
   sudo install -o root -g root -m 0644 \
     "$REPO_DIR/systemd/$name.service" "/etc/systemd/system/$name.service"
 done
@@ -444,6 +452,8 @@ sudo systemctl daemon-reload
 sudo systemctl start messagebox-mode-reconcile.path
 MODE_PATH_WAS_ACTIVE=0
 sudo systemctl enable messagebox-onboarding-voice.path messagebox-onboarding-complete.path
+# Needed in setup and runtime alike; it skips itself unless the box uses Signal.
+sudo systemctl enable messagebox-signal.service
 sudo systemctl enable --now messagebox-wifi-change.path
 sudo systemd-analyze verify \
   /etc/systemd/system/messagebox.target \
@@ -451,6 +461,7 @@ sudo systemd-analyze verify \
   /etc/systemd/system/messagebox-mode-reconcile.path \
   /etc/systemd/system/messagebox-button.service \
   /etc/systemd/system/messagebox-sync.service \
+  /etc/systemd/system/messagebox-signal.service \
   /etc/systemd/system/messagebox-poller.service \
   /etc/systemd/system/messagebox-dash.service \
   /etc/systemd/system/messagebox-wifi-change.service \

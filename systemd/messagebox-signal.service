@@ -1,0 +1,36 @@
+[Unit]
+ConditionPathExists=!/var/lib/button-box-update/install-inhibit
+Description=Button Box Signal connection (signal-cli daemon)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=messagebox
+Group=messagebox
+WorkingDirectory=/var/lib/messagebox
+EnvironmentFile=/etc/messagebox/env
+Environment=HOME=/var/lib/messagebox
+# Bounded JVM for 512 MB boards; raise -Xmx with a drop-in if signal-cli runs
+# out of memory. The launcher reads JAVA_OPTS.
+Environment="JAVA_OPTS=-Xmx192m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+UMask=0077
+RuntimeDirectory=messagebox-signal
+RuntimeDirectoryMode=0700
+# Runs in setup and runtime alike: linking happens during setup. WhatsApp and
+# Cloud boxes skip it.
+ExecCondition=/bin/sh -c 'test "$MSGBOX_TRANSPORT" = signal'
+ExecStartPre=/usr/bin/test -x /usr/local/bin/signal-cli
+ExecStart=/usr/local/bin/signal-cli --data-dir /var/lib/messagebox/signal-cli --scrub-log daemon --socket /run/messagebox-signal/socket --receive-mode manual --no-receive-stdout --ignore-stories --ignore-avatars --ignore-stickers
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/messagebox/signal-cli
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

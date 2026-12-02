@@ -63,7 +63,7 @@ from messagebox.settings import (
     in_quiet_hours, RINGTONES, SettingsReader, load_ring_lamp_schedule, normalize_ringtone_id, ringtone_path,
 )
 from messagebox.cloud_device import CloudDeviceClient, CloudDeviceError, CloudSendRejected, CloudSendUncertain, CloudVoiceNotFound, atomic_json
-from messagebox import cloud_runtime, cloud_claim, cloud_quiet, message_age, sound_pack
+from messagebox import cloud_runtime, cloud_claim, cloud_quiet, message_age, signal_client, sound_pack
 from messagebox.cloud_runtime import CloudRuntimeError
 
 
@@ -438,7 +438,7 @@ def caregiver_settings():
     return settings_reader.snapshot()
 
 
-TRANSPORTS = frozenset({"wacli", "cloud"})
+TRANSPORTS = frozenset({"wacli", "cloud", "signal"})
 # The Business bench adapter was removed. Its tag is still read from old
 # recordings so they stay on the box and are never sent through another account.
 RETIRED_TRANSPORTS = frozenset({"business"})
@@ -1030,6 +1030,8 @@ def _send_guided_job(job):
         metadata = json.loads((job.path / "job.json").read_text(encoding="utf-8"))
         if "cloud_upload" in metadata:
             return _send_cloud_upload(job)
+    if mode == "signal":
+        return _send_signal_job(job)
     ogg = os.path.join(TEMP_DIR, f"guided-{uuid.uuid4().hex}.ogg")
     converted = subprocess.run(
         [
@@ -1108,6 +1110,58 @@ def _send_guided_job(job):
     log_event("outbox_retry", message_id=job.message_id, flow=job.flow_kind)
     log(f"guided send retry {job.message_id}: {(sent.stderr or sent.stdout).strip()[:200]}")
     return False
+
+
+def _send_signal_job(job):
+    """Signal counterpart of the wacli send: same states, retries and receipts."""
+    note = os.path.join(TEMP_DIR, f"guided-{uuid.uuid4().hex}.m4a")
+    try:
+        signal_client.target_params(job.recipient)
+    except ValueError:
+        # A WhatsApp or Cloud chat on a Signal box: never send it anywhere else.
+        outbox_store.set_state(job, "failed", increment_attempts=True)
+        log_event("outbox_failed", message_id=job.message_id, reason="recipient_transport")
+        return True
+    converted = subprocess.run(signal_client.voice_note_command(str(job.audio_path), note))
+    if converted.returncode != 0:
+        Path(note).unlink(missing_ok=True)
+        outbox_store.set_state(job, "failed", increment_attempts=True)
+        log_event("outbox_failed", message_id=job.message_id, reason="convert")
+        log(f"guided conversion failed {job.message_id}; retained for parent")
+        return True
+    # Persist 'sending' before the external boundary, as for wacli.
+    job = outbox_store.set_state(job, "sending", increment_attempts=True)
+    try:
+        signal_id = signal_client.send_voice_note(note, job.recipient)
+    except (signal_client.SignalError, OSError) as exc:
+        outbox_store.set_state(job, "pending")
+        log_event("outbox_retry", message_id=job.message_id, flow=job.flow_kind)
+        log(f"guided send retry {job.message_id}: {getattr(exc, 'code', type(exc).__name__)}")
+        return False
+    finally:
+        Path(note).unlink(missing_ok=True)
+    try:
+        tracked = receipt_store.track_sent(
+            signal_id, job.recipient, local_message_id=job.message_id, flow=job.flow_kind,
+        )
+    except Exception as exc:
+        tracked = False
+        log(f"receipt tracking error after accepted send: {type(exc).__name__}")
+    if not tracked:
+        log_event("listen_tracking_unavailable", message_id=job.message_id,
+                  flow=job.flow_kind, reason="persist_failed")
+    outbox_store.complete(job)
+    send_success_notices.put(time.monotonic())
+    log_event(
+        "sent",
+        flow=job.flow_kind,
+        message_id=job.message_id,
+        target=job.recipient,
+        dur=job.duration,
+        whatsapp_id=signal_id if tracked else None,
+    )
+    log(f"SENT guided {job.message_id}")
+    return True
 
 
 def _send_cloud_upload(job):
@@ -1548,6 +1602,15 @@ def react_played(meta):
         return
     if transport_mode() == "cloud":
         # The Cloud API played reaction is a separate, later integration.
+        return
+    if transport_mode() == "signal":
+        def send_reaction():
+            try:
+                signal_client.react(meta["chat"], meta.get("sender_jid"), meta["msgid"], "🎧")
+            except (signal_client.SignalError, ValueError) as exc:
+                log(f"react error: {getattr(exc, 'code', type(exc).__name__)}")
+
+        threading.Thread(target=send_reaction, daemon=True).start()
         return
     try:
         command = [
@@ -2024,7 +2087,8 @@ def play_warning_for_approval(path, session_id=None):
 
 
 def presence(kind, recipient):
-    if transport_mode() == "cloud":
+    # Signal has no "recording audio" indicator; "typing" would mislead.
+    if transport_mode() in {"cloud", "signal"}:
         return
     subcommand = ["typing", "--media", "audio"] if kind == "recording" else ["paused"]
     subprocess.Popen(
@@ -2037,7 +2101,7 @@ def presence(kind, recipient):
 def cleanup_temp_recordings():
     os.makedirs(TEMP_DIR, exist_ok=True)
     for path in Path(TEMP_DIR).iterdir():
-        if path.is_file() and path.suffix in {".raw", ".wav", ".ogg", ".part"}:
+        if path.is_file() and path.suffix in {".raw", ".wav", ".ogg", ".m4a", ".part"}:
             path.unlink()
 
 

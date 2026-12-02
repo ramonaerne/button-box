@@ -317,7 +317,7 @@ def valid_account_scope(value):
     return isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) is not None
 
 
-OUTBOX_TRANSPORTS = {"wacli", "cloud"}
+OUTBOX_TRANSPORTS = {"wacli", "cloud", "signal"}
 # Jobs from the removed Business adapter still load so they are kept, unsent.
 RETIRED_OUTBOX_TRANSPORTS = {"business"}
 
