@@ -69,6 +69,33 @@ from messagebox.cloud_runtime import CloudRuntimeError
 
 MIC_DEV = os.environ.get("MSGBOX_MIC_DEV", "plughw:CARD=Device,DEV=0")
 SPK_DEV = os.environ.get("MSGBOX_SPK_DEV", "plughw:CARD=Device_1,DEV=0")
+# Optional ffmpeg -af chain for outgoing recordings, such as mains-hum notches.
+# Empty (the default) leaves recordings untouched.
+MIC_FILTER = os.environ.get("MSGBOX_MIC_FILTER", "")
+
+
+def mic_filter_args():
+    return ["-af", MIC_FILTER] if MIC_FILTER else []
+
+
+def filter_recording(wav_path):
+    """Filter a fresh recording in place, so review plays what will be sent.
+
+    Cloud uploads stay unfiltered. A failed filter keeps the unfiltered take:
+    losing the message is worse than sending it with hum.
+    """
+    if not MIC_FILTER or transport_mode() == "cloud":
+        return
+    filtered = f"{wav_path}.filtered.wav"
+    result = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", wav_path,
+                             *mic_filter_args(), filtered])
+    if result.returncode == 0:
+        os.replace(filtered, wav_path)
+    else:
+        Path(filtered).unlink(missing_ok=True)
+        log_event("mic_filter_failed")
+
+
 SPEAKER_CARD = os.environ.get("MSGBOX_SPEAKER_CARD", "Device")
 SPEAKER_CONTROL = os.environ.get("MSGBOX_SPEAKER_CONTROL", "PCM")
 BUTTON_PIN = int(os.environ.get("MSGBOX_BUTTON_PIN", "17"))
@@ -927,6 +954,7 @@ def send_legacy_outbox_file(fname):
             "-y",
             "-i",
             path,
+            *mic_filter_args(),
             "-c:a",
             "libopus",
             "-b:a",
@@ -2304,6 +2332,7 @@ def capture_guided_recording(recipient, session_id=None, max_seconds=60, *, card
             return RecordingResult(None, recorded_seconds, False, timed_out, recorded_seconds)
         duration = raw_pcm_to_trimmed_wav(str(raw_path), str(wav_path), bounds)
         raw_path.unlink(missing_ok=True)
+        filter_recording(str(wav_path))
         return RecordingResult(str(wav_path), duration, True, timed_out, recorded_seconds,
                                review_required=review_required)
 
