@@ -282,6 +282,7 @@ class SignalSendTests(unittest.TestCase):
         self.assertTrue(result)
         self.assertEqual(run.call_args.args[0][:2], ["ffmpeg", "-loglevel"])
         self.assertIn("aac", run.call_args.args[0])
+        self.assertNotIn("-af", run.call_args.args[0])
         self.store.set_state.assert_called_once_with(job, "sending", increment_attempts=True)
         send.assert_called_once()
         self.assertEqual(send.call_args.args[1], GROUP)

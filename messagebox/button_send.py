@@ -69,6 +69,15 @@ from messagebox.cloud_runtime import CloudRuntimeError
 
 MIC_DEV = os.environ.get("MSGBOX_MIC_DEV", "plughw:CARD=Device,DEV=0")
 SPK_DEV = os.environ.get("MSGBOX_SPK_DEV", "plughw:CARD=Device_1,DEV=0")
+# Optional ffmpeg -af chain for outgoing recordings, such as mains-hum notches.
+# Empty (the default) leaves recordings untouched.
+MIC_FILTER = os.environ.get("MSGBOX_MIC_FILTER", "")
+
+
+def mic_filter_args():
+    return ["-af", MIC_FILTER] if MIC_FILTER else []
+
+
 SPEAKER_CARD = os.environ.get("MSGBOX_SPEAKER_CARD", "Device")
 SPEAKER_CONTROL = os.environ.get("MSGBOX_SPEAKER_CONTROL", "PCM")
 BUTTON_PIN = int(os.environ.get("MSGBOX_BUTTON_PIN", "17"))
@@ -927,6 +936,7 @@ def send_legacy_outbox_file(fname):
             "-y",
             "-i",
             path,
+            *mic_filter_args(),
             "-c:a",
             "libopus",
             "-b:a",
@@ -1092,6 +1102,7 @@ def _send_guided_job(job):
             "-y",
             "-i",
             str(job.audio_path),
+            *mic_filter_args(),
             "-c:a",
             "libopus",
             "-b:a",
@@ -1173,7 +1184,8 @@ def _send_signal_job(job):
         outbox_store.set_state(job, "failed", increment_attempts=True)
         log_event("outbox_failed", message_id=job.message_id, reason="recipient_transport")
         return True
-    converted = subprocess.run(signal_client.voice_note_command(str(job.audio_path), note))
+    converted = subprocess.run(signal_client.voice_note_command(
+        str(job.audio_path), note, mic_filter_args()))
     if converted.returncode != 0:
         Path(note).unlink(missing_ok=True)
         outbox_store.set_state(job, "failed", increment_attempts=True)

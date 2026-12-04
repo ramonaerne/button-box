@@ -155,10 +155,10 @@ def target_params(jid):
     raise ValueError("recipient is not a Signal chat")
 
 
-def voice_note_command(source_wav, destination):
+def voice_note_command(source_wav, destination, filter_args=()):
     """AAC in MP4, the format Signal's own apps record voice notes in."""
     return [
-        "ffmpeg", "-loglevel", "error", "-y", "-i", source_wav,
+        "ffmpeg", "-loglevel", "error", "-y", "-i", source_wav, *filter_args,
         "-c:a", "aac", "-b:a", "48k", "-ar", "44100", "-ac", "1",
         "-movflags", "+faststart", destination,
     ]

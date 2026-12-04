@@ -76,6 +76,34 @@ class SendSuccessTests(unittest.TestCase):
                 self.assertEqual(command[command.index("--lock-wait") + 1], "0s")
                 self.assertEqual(self.notices.empty(), code != 0 or completion_error is not None)
 
+    def test_mic_filter_is_off_by_default_and_applied_only_when_configured(self):
+        job = types.SimpleNamespace(
+            audio_path="sample.wav", recipient="family@g.us", message_id="local-test",
+            flow_kind="reply", duration=2, transport="wacli", path=Path("local-test.job"),
+        )
+        store = mock.Mock(**{"load.return_value": job, "set_state.return_value": job})
+        for chain in ("", "bandreject=f=50"):
+            with self.subTest(chain=chain):
+                ok = types.SimpleNamespace(returncode=0, stdout="", stderr="")
+                path = Path(self.directory.name) / "1000-2.0.wav"
+                path.write_bytes(b"audio")
+                button_send.bind_legacy_job_recipient(str(path), "family@g.us")
+                with mock.patch.dict("os.environ", {"MSGBOX_TRANSPORT": "wacli"}), \
+                     mock.patch.object(button_send, "MIC_FILTER", chain), \
+                     mock.patch.object(button_send, "outbox_store", store), \
+                     mock.patch.object(button_send.subprocess, "run", return_value=ok) as run:
+                    button_send.send_legacy_outbox_file(path.name)
+                    button_send.send_guided_job(job)
+                conversions = [c.args[0] for c in run.call_args_list if c.args[0][0] == "ffmpeg"]
+                self.assertEqual(len(conversions), 2)
+                for command in conversions:
+                    after_input = command[command.index("-i") + 2:]
+                    if chain:
+                        self.assertEqual(after_input[:2], ["-af", chain])
+                    else:
+                        self.assertNotIn("-af", command)
+                        self.assertEqual(after_input[:2], ["-c:a", "libopus"])
+
     def test_presence_and_played_reactions_delegate_without_waiting_for_sync(self):
         with mock.patch.object(button_send.subprocess, "Popen") as spawn:
             button_send.presence("recording", "120363000001@g.us")
