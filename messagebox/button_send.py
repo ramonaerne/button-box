@@ -78,6 +78,24 @@ def mic_filter_args():
     return ["-af", MIC_FILTER] if MIC_FILTER else []
 
 
+def filter_recording(wav_path):
+    """Filter a fresh recording in place, so review plays what will be sent.
+
+    Cloud uploads stay unfiltered. A failed filter keeps the unfiltered take:
+    losing the message is worse than sending it with hum.
+    """
+    if not MIC_FILTER or transport_mode() == "cloud":
+        return
+    filtered = f"{wav_path}.filtered.wav"
+    result = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", wav_path,
+                             *mic_filter_args(), filtered])
+    if result.returncode == 0:
+        os.replace(filtered, wav_path)
+    else:
+        Path(filtered).unlink(missing_ok=True)
+        log_event("mic_filter_failed")
+
+
 SPEAKER_CARD = os.environ.get("MSGBOX_SPEAKER_CARD", "Device")
 SPEAKER_CONTROL = os.environ.get("MSGBOX_SPEAKER_CONTROL", "PCM")
 BUTTON_PIN = int(os.environ.get("MSGBOX_BUTTON_PIN", "17"))
@@ -1102,7 +1120,6 @@ def _send_guided_job(job):
             "-y",
             "-i",
             str(job.audio_path),
-            *mic_filter_args(),
             "-c:a",
             "libopus",
             "-b:a",
@@ -1184,8 +1201,7 @@ def _send_signal_job(job):
         outbox_store.set_state(job, "failed", increment_attempts=True)
         log_event("outbox_failed", message_id=job.message_id, reason="recipient_transport")
         return True
-    converted = subprocess.run(signal_client.voice_note_command(
-        str(job.audio_path), note, mic_filter_args()))
+    converted = subprocess.run(signal_client.voice_note_command(str(job.audio_path), note))
     if converted.returncode != 0:
         Path(note).unlink(missing_ok=True)
         outbox_store.set_state(job, "failed", increment_attempts=True)
@@ -2380,6 +2396,7 @@ def capture_guided_recording(recipient, session_id=None, max_seconds=60, *, card
             return RecordingResult(None, recorded_seconds, False, timed_out, recorded_seconds)
         duration = raw_pcm_to_trimmed_wav(str(raw_path), str(wav_path), bounds)
         raw_path.unlink(missing_ok=True)
+        filter_recording(str(wav_path))
         return RecordingResult(str(wav_path), duration, True, timed_out, recorded_seconds,
                                review_required=review_required)
 

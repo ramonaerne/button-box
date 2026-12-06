@@ -76,7 +76,8 @@ class SendSuccessTests(unittest.TestCase):
                 self.assertEqual(command[command.index("--lock-wait") + 1], "0s")
                 self.assertEqual(self.notices.empty(), code != 0 or completion_error is not None)
 
-    def test_mic_filter_is_off_by_default_and_applied_only_when_configured(self):
+    def test_mic_filter_is_applied_once_per_recording(self):
+        """Guided recordings are filtered at capture, so the send must not filter again."""
         job = types.SimpleNamespace(
             audio_path="sample.wav", recipient="family@g.us", message_id="local-test",
             flow_kind="reply", duration=2, transport="wacli", path=Path("local-test.job"),
@@ -94,15 +95,38 @@ class SendSuccessTests(unittest.TestCase):
                      mock.patch.object(button_send.subprocess, "run", return_value=ok) as run:
                     button_send.send_legacy_outbox_file(path.name)
                     button_send.send_guided_job(job)
-                conversions = [c.args[0] for c in run.call_args_list if c.args[0][0] == "ffmpeg"]
-                self.assertEqual(len(conversions), 2)
-                for command in conversions:
-                    after_input = command[command.index("-i") + 2:]
-                    if chain:
-                        self.assertEqual(after_input[:2], ["-af", chain])
-                    else:
-                        self.assertNotIn("-af", command)
-                        self.assertEqual(after_input[:2], ["-c:a", "libopus"])
+                legacy, guided = [c.args[0] for c in run.call_args_list if c.args[0][0] == "ffmpeg"]
+                # Legacy WAV jobs predate capture-time filtering, so they filter when sent.
+                self.assertEqual(legacy[legacy.index("-i") + 2:][:2], ["-af", chain] if chain else ["-c:a", "libopus"])
+                self.assertNotIn("-af", guided)
+
+    def test_recording_filter_runs_for_wacli_and_signal_but_not_cloud(self):
+        wav = Path(self.directory.name) / "take.wav"
+
+        def fake_ffmpeg(command):
+            Path(command[-1]).write_bytes(b"filtered")
+            return types.SimpleNamespace(returncode=0)
+
+        for mode, chain, expected in (("wacli", "bandreject=f=50", b"filtered"),
+                                      ("signal", "bandreject=f=50", b"filtered"),
+                                      ("cloud", "bandreject=f=50", b"raw"),
+                                      ("wacli", "", b"raw")):
+            with self.subTest(mode=mode, chain=chain):
+                wav.write_bytes(b"raw")
+                with mock.patch.dict("os.environ", {"MSGBOX_TRANSPORT": mode}), \
+                     mock.patch.object(button_send, "MIC_FILTER", chain), \
+                     mock.patch.object(button_send.subprocess, "run", side_effect=fake_ffmpeg):
+                    button_send.filter_recording(str(wav))
+                self.assertEqual(wav.read_bytes(), expected)
+
+        failed = types.SimpleNamespace(returncode=1)
+        wav.write_bytes(b"raw")
+        with mock.patch.dict("os.environ", {"MSGBOX_TRANSPORT": "wacli"}), \
+             mock.patch.object(button_send, "MIC_FILTER", "bad"), \
+             mock.patch.object(button_send.subprocess, "run", return_value=failed):
+            button_send.filter_recording(str(wav))
+        self.assertEqual(wav.read_bytes(), b"raw")
+        self.assertEqual(sorted(p.name for p in wav.parent.glob("take.wav*")), ["take.wav"])
 
     def test_presence_and_played_reactions_delegate_without_waiting_for_sync(self):
         with mock.patch.object(button_send.subprocess, "Popen") as spawn:
