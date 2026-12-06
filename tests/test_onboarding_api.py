@@ -807,7 +807,8 @@ class OnboardingAPITests(unittest.TestCase):
         self.assertEqual(response["status"], "200 OK")
         self.assertEqual(
             set(json.loads(response["body"])),
-            {"mode", "phase", "safe_error", "whatsapp", "recipient_setup", "nfc_setup", "box_id"},
+            {"mode", "phase", "safe_error", "transport", "whatsapp", "recipient_setup", "nfc_setup",
+             "box_id"},
         )
         self.assertIsNone(header(response, "Set-Cookie"))
 
@@ -1027,6 +1028,32 @@ class OnboardingAPITests(unittest.TestCase):
         self.assertEqual(body["whatsapp"]["status"], "starting")
         self.assertNotIn("14155550123", accepted["body"].decode("utf-8"))
 
+    def test_signal_box_links_without_a_number_and_shows_link_and_qr(self):
+        link = "sgnl://linkdevice?uuid=AbCdEfGh12345678&pub_key=BQ%2Babcdefghijklmnopqrstuvwxyz0123"
+        worker = FakeWhatsApp()
+        with mock.patch.dict("os.environ", {"MSGBOX_TRANSPORT": "signal"}):
+            client, _, _ = self.home_pairing_client(worker)
+            accepted = client.form("POST", "/whatsapp/pair/start", {"phone": ""})
+            self.assertEqual(accepted["status"], "202 Accepted")
+            self.assertIn(("start", None), worker.calls)
+            worker.state.update(status="code_pending", link_uri=link)
+            body = json.loads(client.request("GET", "/api/state")["body"])
+        self.assertEqual(body["transport"], "signal")
+        self.assertEqual(body["whatsapp"]["link_uri"], link)
+        self.assertTrue(body["whatsapp"]["link_qr"].startswith("data:image/svg+xml;base64,"))
+
+    def test_whatsapp_box_still_requires_a_number_and_never_shows_a_link(self):
+        worker = FakeWhatsApp()
+        worker.state["link_uri"] = "sgnl://linkdevice?uuid=AbCdEfGh12345678&pub_key=BQ%2Babcdefghijklmnopqrstuvwxyz0123"
+        with mock.patch.dict("os.environ", {"MSGBOX_TRANSPORT": "wacli"}):
+            client, _, _ = self.home_pairing_client(worker)
+            rejected = client.form("POST", "/whatsapp/pair/start", {"phone": ""})
+            body = json.loads(client.request("GET", "/api/state")["body"])
+        self.assertEqual(rejected["status"], "400 Bad Request")
+        self.assertNotIn("start", [call[0] for call in worker.calls])
+        self.assertEqual(body["transport"], "wacli")
+        self.assertIsNone(body["whatsapp"]["link_uri"])
+
     def test_whatsapp_state_is_sanitized_and_resumes_with_refreshed_code(self):
         worker = FakeWhatsApp({
             "status": "code_pending",
@@ -1043,8 +1070,10 @@ class OnboardingAPITests(unittest.TestCase):
         self.assertEqual(body["whatsapp"]["pairing_code"], "ABCD EFGH")
         self.assertEqual(
             set(body["whatsapp"]),
-            {"status", "pairing_code", "phone_hint", "eligible_count", "safe_error"},
+            {"status", "pairing_code", "link_uri", "link_qr", "phone_hint", "eligible_count",
+             "safe_error"},
         )
+        self.assertIsNone(body["whatsapp"]["link_uri"])
         self.assertNotIn(b"must-not-leak", response["body"])
 
         worker.state["pairing_code"] = "WXYZ 1234"

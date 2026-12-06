@@ -350,6 +350,9 @@ def main():
     if transport == "cloud":
         from messagebox.cloud_runtime import CloudRuntime
         return CloudRuntime().run()
+    if transport == "signal":
+        from messagebox.signal_runtime import run
+        return run()
     if transport != "wacli":
         raise ValueError("unsupported message transport")
     seen = load_seen()

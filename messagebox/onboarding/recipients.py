@@ -13,7 +13,7 @@ import unicodedata
 from functools import wraps
 from pathlib import Path
 
-from messagebox.contacts import ContactError, ContactStore, validate_contact
+from messagebox.contacts import ContactError, ContactStore, chat_kind, phone_label, validate_contact
 from messagebox.runtime_paths import (
     CONTACTS_FILE,
     NFC_ANNOUNCEMENT_FILE,
@@ -56,7 +56,7 @@ def _public_label(candidate):
 
 def _phone_label(candidate):
     if candidate["kind"] == "person":
-        return f"+{candidate['jid'].split('@', 1)[0]}"
+        return phone_label(candidate["jid"])
     return None
 
 
@@ -255,7 +255,8 @@ class RecipientSetup:
             raise RecipientError("recipient is no longer available; refresh and try again")
         return candidate
 
-    def _manual_candidate(self, state, phone, *, name=None, excluded_jid=None):
+    def _manual_candidate(self, state, phone, *, name=None, excluded_jid=None, jid=None):
+        """jid: a messenger-resolved person ID for phone (Signal); WhatsApp derives it."""
         if (
             not isinstance(phone, str)
             or not phone.startswith("+")
@@ -265,7 +266,15 @@ class RecipientSetup:
             or phone[1] == "0"
         ):
             raise RecipientError("phone number is invalid")
-        jid = f"{phone[1:]}@s.whatsapp.net"
+        if jid is None:
+            jid = f"{phone[1:]}@s.whatsapp.net"
+        else:
+            try:
+                kind = chat_kind(jid)
+            except ContactError:
+                kind = None
+            if kind != "person":
+                raise RecipientError("recipient is invalid")
         name = _clean_optional_name(name)
         if jid == excluded_jid:
             raise RecipientError("recipient_matches_linked_account")
@@ -303,7 +312,7 @@ class RecipientSetup:
             except (AttributeError, ContactError):
                 continue
             if candidate["kind"] == "person":
-                candidate["label"] = f"+{candidate['jid'].split('@', 1)[0]}"
+                candidate["label"] = phone_label(candidate["jid"]) or candidate["label"]
             if candidate["jid"] == excluded_jid:
                 continue
             token = by_jid.get(candidate["jid"])
@@ -388,10 +397,10 @@ class RecipientSetup:
         return self.public_state(state)
 
     @synchronized
-    def select_phone(self, phone, *, name=None, excluded_jid=None):
+    def select_phone(self, phone, *, name=None, excluded_jid=None, jid=None):
         state = self._load()
         token = self._manual_candidate(
-            state, phone, name=name, excluded_jid=excluded_jid
+            state, phone, name=name, excluded_jid=excluded_jid, jid=jid
         )
         self._write(state)
         return self.select_default(token, excluded_jid=excluded_jid)
@@ -419,12 +428,12 @@ class RecipientSetup:
         return self.public_state(state)
 
     @synchronized
-    def add_phone(self, phone, *, name=None, excluded_jid=None):
+    def add_phone(self, phone, *, name=None, excluded_jid=None, jid=None):
         state = self._load()
         if state["status"] != "complete":
             raise RecipientError("complete the voice test before adding recipients")
         token = self._manual_candidate(
-            state, phone, name=name, excluded_jid=excluded_jid
+            state, phone, name=name, excluded_jid=excluded_jid, jid=jid
         )
         candidate = self._candidate(state, token)
         if candidate["jid"] in self.contacts.load()["contacts"]:

@@ -228,9 +228,9 @@
     <section class="card" id="whatsapp-view" aria-labelledby="whatsapp-title" hidden>
       <p class="eyebrow success">Wi-Fi complete</p>
       <h1 id="whatsapp-title" tabindex="-1">Link WhatsApp</h1>
-      <p class="lede">Enter the WhatsApp number you want this Button Box to use. It must start with + and the international country code.</p>
+      <p class="lede" id="whatsapp-lede">Enter the WhatsApp number you want this Button Box to use. It must start with + and the international country code.</p>
       <form id="whatsapp-form">
-        <label for="whatsapp-phone">WhatsApp number (+ and country code)</label>
+        <label for="whatsapp-phone" id="whatsapp-phone-label">WhatsApp number (+ and country code)</label>
         <input id="whatsapp-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" value="+" placeholder="+1 415 555 0123" pattern="\+[1-9][0-9 \-]{7,18}" title="Start with +, then enter the country code and phone number" required aria-describedby="phone-help">
         <p class="field-help" id="phone-help">Start with +, then the country code and number. For example, +14155550123. Do not enter a local-only number.</p>
         <button id="start-whatsapp-pairing" type="submit">Get WhatsApp code</button>
@@ -240,13 +240,19 @@
     <section class="card" id="code-view" aria-labelledby="code-title" hidden>
       <p class="eyebrow">WhatsApp pairing</p>
       <h1 id="code-title" tabindex="-1">Enter this code</h1>
+      <img id="link-qr" class="link-qr" alt="Signal link QR code" hidden>
       <p class="pairing-code" id="pairing-code" aria-live="polite" aria-atomic="true"></p>
       <button type="button" id="copy-pairing-code" class="secondary">Copy code</button>
       <p class="field-help" id="copy-status" role="status" aria-live="polite"></p>
-      <ol class="steps">
+      <ol class="steps" id="whatsapp-steps">
         <li>Open WhatsApp on your phone.</li>
         <li>Open <strong>Settings → Linked Devices → Link a Device</strong>.</li>
         <li>Choose <strong>Link with phone number instead</strong> and enter this code.</li>
+      </ol>
+      <ol class="steps" id="signal-steps" hidden>
+        <li>On the phone with your Signal account, open <strong>Settings → Linked devices → Link new device</strong> and scan this QR code.</li>
+        <li>Phone not nearby? Copy the link, send it to that phone and open it there.</li>
+        <li>Approve the link on the phone within 2 minutes. A late approval fails without a message on the phone: show a new link instead.</li>
       </ol>
       <p class="status" id="code-status" role="status" aria-live="polite">Waiting for WhatsApp…</p>
       <button type="button" id="cancel-pairing" class="secondary">Cancel</button>

@@ -59,6 +59,41 @@ function isCloud(state = currentState) {
   return state?.transport === "cloud";
 }
 
+function isSignal(state = currentState) {
+  return state?.transport === "signal";
+}
+
+// Signal boxes reuse the WhatsApp setup screens; only the wording differs.
+// Status text is set after views change, so keep rewriting as the page updates.
+let signalBranding = null;
+function replaceWhatsAppText() {
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeValue.includes("WhatsApp")) {
+      node.nodeValue = node.nodeValue.replaceAll("WhatsApp", "Signal");
+    }
+  }
+}
+
+function brandSignal() {
+  replaceWhatsAppText();
+  if (!signalBranding) {
+    signalBranding = new MutationObserver(replaceWhatsAppText);
+    signalBranding.observe(document.body, { subtree: true, childList: true, characterData: true });
+  }
+}
+
+function configureSignalLinkForm() {
+  const phone = document.getElementById("whatsapp-phone");
+  phone.required = false;
+  phone.hidden = true;
+  document.getElementById("whatsapp-phone-label").hidden = true;
+  document.getElementById("phone-help").hidden = true;
+  document.getElementById("whatsapp-lede").textContent =
+    "Link this Button Box to your Signal account as a linked device. You can scan a QR code with the phone that has Signal, or send that phone a link.";
+  document.getElementById("start-whatsapp-pairing").textContent = "Show Signal link";
+}
+
 function legacyManagementPath(url) {
   return ["/api/whatsapp", "/api/recipients", "/api/contacts", "/api/listeners", "/api/nfc-runtime"].includes(url.split("?")[0])
     || ["/whatsapp/", "/recipients/", "/nfc/"].some((prefix) => url.startsWith(prefix));
@@ -72,6 +107,10 @@ function showView(name) {
   for (const view of views) {
     const element = document.getElementById(`${view}-view`);
     if (element) element.hidden = view !== name;
+  }
+  if (isSignal()) {
+    configureSignalLinkForm();
+    brandSignal();
   }
   if (lastView !== name) {
     lastView = name;
@@ -305,15 +344,28 @@ function applyWhatsAppState(state, { manage = false } = {}) {
     case "idle":
       showView("whatsapp");
       break;
-    case "code_pending":
+    case "code_pending": {
+      // Signal shows a QR code and a link to send to the phone instead of a code.
+      const link = whatsapp.link_uri || null;
+      const shown = link || whatsapp.pairing_code;
       showView("code");
-      if (document.getElementById("pairing-code").textContent !== whatsapp.pairing_code) {
+      if (document.getElementById("pairing-code").textContent !== shown) {
         document.getElementById("copy-status").textContent = "";
-        document.getElementById("copy-pairing-code").textContent = "Copy code";
+        document.getElementById("copy-pairing-code").textContent = link ? "Copy link" : "Copy code";
       }
-      document.getElementById("pairing-code").textContent = whatsapp.pairing_code || "New code pending";
-      document.getElementById("code-status").textContent = "Waiting for you to enter this code in WhatsApp…";
+      document.getElementById("pairing-code").textContent = shown || "New code pending";
+      document.getElementById("pairing-code").classList.toggle("link", Boolean(link));
+      const qr = document.getElementById("link-qr");
+      qr.hidden = !whatsapp.link_qr;
+      if (whatsapp.link_qr && qr.getAttribute("src") !== whatsapp.link_qr) qr.src = whatsapp.link_qr;
+      document.getElementById("whatsapp-steps").hidden = Boolean(link);
+      document.getElementById("signal-steps").hidden = !link;
+      document.getElementById("code-title").textContent = link ? "Link this box" : "Enter this code";
+      document.getElementById("code-status").textContent = link
+        ? "Waiting for the phone to approve the link…"
+        : "Waiting for you to enter this code in WhatsApp…";
       break;
+    }
     case "starting":
       showView("pairing-progress");
       document.getElementById("pairing-progress-copy").textContent = "Requesting a WhatsApp connection code…";
@@ -1358,7 +1410,7 @@ async function pairWhatsApp(event) {
   button.textContent = "Working…";
   showError("");
   try {
-    const phone = document.getElementById("whatsapp-phone").value;
+    const phone = isSignal() ? "" : document.getElementById("whatsapp-phone").value;
     applyState(rememberState(await formRequest("/whatsapp/pair/start", { phone })));
   } catch (error) {
     showError(error.message);
@@ -1410,7 +1462,9 @@ function copyPairingCode() {
     code,
     document.getElementById("copy-pairing-code"),
     document.getElementById("copy-status"),
-    "Code copied. Switch to WhatsApp and paste it.",
+    isSignal()
+      ? "Link copied. Send it to the phone with Signal and open it there."
+      : "Code copied. Switch to WhatsApp and paste it.",
   );
 }
 

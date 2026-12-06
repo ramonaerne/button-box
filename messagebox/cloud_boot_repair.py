@@ -138,7 +138,7 @@ def repair(root=Path('/'), *, run=subprocess.run, bootstrap=False, step=lambda e
         key, separator, value = line.strip().partition('=')
         if separator and key == 'MSGBOX_TRANSPORT':
             values.append(shlex.split(value, comments=True))
-    if values == [['wacli']]:
+    if values in ([['wacli']], [['signal']]):
         return False
     if values != [['cloud']]:
         raise ValueError('Cloud boot repair configuration is unavailable')

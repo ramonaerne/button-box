@@ -161,6 +161,10 @@ Button Box uses [wacli](https://github.com/openclaw/wacli), an unofficial
 WhatsApp Web client. Button Box is not affiliated with or endorsed by WhatsApp
 or Meta.
 
+A box can use Signal instead, through [signal-cli](https://github.com/AsamK/signal-cli).
+Signal support is implemented but not yet verified on hardware; see
+[docs/signal.md](docs/signal.md).
+
 ## Step 2 — Assemble the hardware
 
 A shoebox or another sturdy, non-conductive box is an alternative to 3D printing the enclosure. Whichever enclosure you use, secure the electronics, provide ventilation, and protect the cables from strain and loose metal.
@@ -596,7 +600,8 @@ that assume wacli would then exercise the wrong transport. No test needs hardwar
 or a live Cloud or WhatsApp account.
 
 On the Pi, services load `MSGBOX_TRANSPORT` from `/etc/messagebox/env`. An absent
-setting defaults to `wacli`; `cloud` selects the Cloud runtime and its separate
+setting defaults to `wacli`; `signal` selects Signal through signal-cli
+([Signal](docs/signal.md)); `cloud` selects the Cloud runtime and its separate
 contacts. `messageboxctl enter-cloud-claim` requires an already configured Cloud
 box and reopens claim setup; it does not switch transports. See
 [Cloud runtime](docs/cloud-runtime.md) and [configuration](config/env.example).
