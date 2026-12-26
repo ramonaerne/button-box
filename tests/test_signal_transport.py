@@ -297,8 +297,17 @@ class SignalSendTests(unittest.TestCase):
         self.receipts.track_sent.assert_called_once_with(
             "1700000000123", GROUP, local_message_id="local-1", flow="reply")
         self.store.complete.assert_called_once_with(job)
-        self.assertFalse(self.notices.empty())
+        self.assertTrue(self.notices.empty())  # The cue played at approval.
         self.assertEqual(self.events[-1][0], "sent")
+
+    def test_approval_cues_the_whoosh_on_signal_but_not_on_wacli(self):
+        for transport, cued in (("signal", True), ("wacli", False)):
+            with self.subTest(transport), \
+                 mock.patch.dict("os.environ", {"MSGBOX_TRANSPORT": transport}):
+                button_send.recording_session_event(None, "guided_approved", message_id="local-1")
+                self.assertEqual(not self.notices.empty(), cued)
+                while not self.notices.empty():
+                    self.notices.get_nowait()
 
     def test_daemon_failure_returns_the_job_to_pending_for_retry(self):
         job = self.job()

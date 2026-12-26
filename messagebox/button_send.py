@@ -588,6 +588,10 @@ def recording_session_event(context, kind, **data):
     # review-audio cleanup. Unsent attempts and crashes leave the choice intact.
     if kind == "guided_approved" and context and context["via_card"]:
         SelectionStore(NFC_SELECTION_FILE).consume(context["selection"])
+    if kind == "guided_approved" and transport_mode() == "signal":
+        # A Signal send takes ~10 s on a Zero 2 W; whoosh once the job is durable
+        # in the outbox, which retries it. wacli keeps its cue after the send.
+        send_success_notices.put(time.monotonic())
     if kind == "guided_approved" and buttonbox_voice() and data.get("message_id"):
         _sending_feedback = {"message_id": data["message_id"], "approved": time.monotonic(), "queued": False}
         sender_wake.set()
@@ -1230,7 +1234,7 @@ def _send_signal_job(job):
         log_event("listen_tracking_unavailable", message_id=job.message_id,
                   flow=job.flow_kind, reason="persist_failed")
     outbox_store.complete(job)
-    send_success_notices.put(time.monotonic())
+    # No cue here: Signal boxes whoosh at approval (recording_session_event).
     log_event(
         "sent",
         flow=job.flow_kind,
