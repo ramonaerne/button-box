@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Button-Box-Anleitung</title>
+<style>
+  :root { color-scheme: light; --ink: #1d1d1f; --muted: #5a5d63; --paper: #fff; --desk: #e9e7e2; --line: #d4d6da; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--desk); color: var(--ink);
+    font-family: "Noto Sans", "Helvetica Neue", Arial, system-ui, sans-serif; }
+  .page { width: 210mm; height: 297mm; margin: 10mm auto; padding: 12mm 13mm 9mm;
+    background: var(--paper); box-shadow: 0 2px 14px rgba(0,0,0,.15);
+    display: flex; flex-direction: column; overflow: hidden; }
+  header h1 { font-size: 30pt; margin: 0; letter-spacing: -.5pt; font-weight: 800; }
+  header p { margin: 1.5mm 0 0; font-size: 11.5pt; }
+  header .who { margin-top: 3mm; font-size: 10.5pt; display: flex; gap: 8mm; }
+  .dot { display: inline-block; width: 3.6mm; height: 3.6mm; border-radius: 50%;
+    border: .5mm solid var(--ink); vertical-align: -.6mm; margin-right: 1.5mm; }
+  .g { background: #3dbb5d; } .r { background: #e0443e; }
+  .blank { display: inline-block; min-width: 45mm; border-bottom: .3mm solid var(--ink); }
+  .grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr;
+    grid-auto-rows: minmax(0, 1fr); gap: 4mm 6mm; margin-top: 5mm; }
+  .panel { border-top: .5mm solid var(--ink); padding-top: 2mm; display: flex;
+    flex-direction: column; min-height: 0; }
+  .cap { display: flex; gap: 3mm; align-items: baseline; font-size: 10.5pt; line-height: 1.3; }
+  .num { font-size: 24pt; font-weight: 800; line-height: 1; min-width: 7mm; }
+  .panel svg { flex: 1 1 0; min-height: 0; width: 100%; margin-top: 1mm; }
+  .legend { display: grid; grid-template-rows: repeat(3, 1fr); flex: 1; min-height: 0; }
+  .legend div { display: flex; align-items: center; gap: 3mm; font-size: 10.5pt; min-height: 0; }
+  .legend svg { flex: 0 0 34mm; height: 100%; margin: 0; }
+  .card { border: .6mm dashed var(--ink); border-radius: 3mm; padding: 3mm 4mm; font-size: 10.5pt;
+    display: flex; flex-direction: column; justify-content: space-around; }
+  .card b { display: block; font-size: 9pt; text-transform: uppercase; letter-spacing: .6pt; color: var(--muted); }
+  .card .blank { min-width: 100%; height: 7mm; }
+  .card small { color: var(--muted); font-size: 8.5pt; }
+  .help { margin-top: 4mm; padding: 3mm 4mm; background: #f3f3f1; border-radius: 3mm; font-size: 10.5pt;
+    display: flex; gap: 4mm; align-items: center; }
+  .help .blank { min-width: 60mm; }
+  footer { margin-top: 3mm; font-size: 8pt; color: var(--muted); display: flex; justify-content: space-between; }
+  @page { size: A4; margin: 0; }
+  @media print {
+    html, body { background: none; }
+    .page { margin: 0; box-shadow: none; break-after: page; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @media screen and (max-width: 220mm) {
+    .page { width: 100%; height: auto; min-height: 297mm; margin: 0 0 4mm; padding: 16px; }
+    .grid { grid-template-columns: 1fr; grid-auto-rows: 70mm; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Shared drawings. Box coordinates: green button (62,80), red (98,80), right speaker (120,43), mic tip (80,1). -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1d1d1f"/>
+    </marker>
+    <symbol id="box" viewBox="0 0 160 112">
+      <rect x="4" y="16" width="152" height="94" rx="10" fill="#c3c8ce" stroke="#1d1d1f" stroke-width="2.5"/>
+      <rect x="13" y="25" width="134" height="76" rx="5" fill="#b1b7be" stroke="#1d1d1f" stroke-width="1.2"/>
+      <rect x="22" y="32" width="36" height="22" rx="10" fill="#2b2b2e" stroke="#1d1d1f" stroke-width="1.5"/>
+      <circle cx="33" cy="43" r="6" fill="#c8313b"/><circle cx="47" cy="43" r="6" fill="#c8313b"/>
+      <rect x="102" y="32" width="36" height="22" rx="10" fill="#2b2b2e" stroke="#1d1d1f" stroke-width="1.5"/>
+      <circle cx="113" cy="43" r="6" fill="#c8313b"/><circle cx="127" cy="43" r="6" fill="#c8313b"/>
+      <line x1="80" y1="38" x2="80" y2="10" stroke="#1d1d1f" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="80" cy="8" rx="6" ry="7" fill="#1d1d1f"/>
+      <circle cx="62" cy="80" r="14" fill="#1d1d1f"/><circle cx="62" cy="80" r="10.5" fill="#3dbb5d"/>
+      <circle cx="98" cy="80" r="14" fill="#1d1d1f"/><circle cx="98" cy="80" r="10.5" fill="#e0443e"/>
+    </symbol>
+    <!-- blinking light -->
+    <symbol id="rays" viewBox="-30 -30 60 60">
+      <g stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round">
+        <path d="M17 0H24M12 12L17 17M0 17V24M-12 12L-17 17M-17 0H-24M-12 -12L-17 -17M0 -17V-24M12 -12L17 -17"/>
+      </g>
+    </symbol>
+    <!-- steady light -->
+    <symbol id="glow" viewBox="-30 -30 60 60">
+      <circle r="18" fill="none" stroke="#f2b600" stroke-width="5"/>
+    </symbol>
+    <!-- hand pointing down, fingertip at (20,62) -->
+    <symbol id="hand" viewBox="0 0 40 64">
+      <g fill="#fff" stroke="#1d1d1f" stroke-width="2.2" stroke-linejoin="round">
+        <rect x="15" y="28" width="10" height="34" rx="5"/>
+        <rect x="5" y="12" width="30" height="28" rx="9"/>
+        <rect x="8" y="1" width="24" height="11" rx="2"/>
+        <path d="M11 26h6M23 26h6" fill="none"/>
+      </g>
+    </symbol>
+    <symbol id="waves" viewBox="0 0 30 40">
+      <g fill="none" stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round">
+        <path d="M4 14q6 6 0 12M10 8q12 12 0 24M16 2q18 18 0 36"/>
+      </g>
+    </symbol>
+    <symbol id="phone" viewBox="0 0 80 150">
+      <rect x="2" y="2" width="76" height="146" rx="12" fill="#fff" stroke="#1d1d1f" stroke-width="2.5"/>
+      <rect x="8" y="14" width="64" height="122" rx="3" fill="#f4f5f7" stroke="#1d1d1f" stroke-width="1"/>
+      <line x1="32" y1="8" x2="48" y2="8" stroke="#1d1d1f" stroke-width="2" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="wifi" viewBox="0 0 24 20">
+      <g fill="none" stroke="#1d1d1f" stroke-width="2.2" stroke-linecap="round">
+        <path d="M2 7a14 14 0 0 1 20 0M6 11a8 8 0 0 1 12 0M10 15a3 3 0 0 1 4 0"/>
+      </g>
+      <circle cx="12" cy="18" r="1.6" fill="#1d1d1f"/>
+    </symbol>
+    <symbol id="watch" viewBox="-20 -24 40 44">
+      <rect x="-4" y="-23" width="8" height="5" rx="1" fill="#1d1d1f"/>
+      <circle r="16" fill="#fff" stroke="#1d1d1f" stroke-width="2.5"/>
+      <path d="M0 0L7 -9" stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round"/>
+    </symbol>
+    <!-- wall socket with plug; plug body at x 14..36 when plugged in -->
+    <symbol id="wall" viewBox="0 0 12 60">
+      <rect x="0" y="0" width="8" height="60" fill="#e4e4e1" stroke="#1d1d1f" stroke-width="2"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ============ PAGE 1 ============ -->
+<section class="page">
+  <header>
+    <h1>Button Box</h1>
+    <p>Zwei Knöpfe, zwei Signal-Gruppen. Alle anderen nutzen einfach Signal auf dem Handy. Beide Knöpfe funktionieren gleich; die Bilder zeigen Grün.</p>
+    <div class="who">
+      <span><span class="dot g"></span>Grün spricht mit <span class="blank"></span></span>
+      <span><span class="dot r"></span>Rot spricht mit <span class="blank"></span></span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="cap"><span class="num">1</span><span>Einstecken. Wenn die Melodie spielt, ist die Box bereit.</span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Box eingesteckt, Musiknoten">
+        <use href="#wall" x="0" y="112" width="12" height="60"/>
+        <rect x="14" y="132" width="22" height="16" rx="3" fill="#1d1d1f"/>
+        <path d="M36 140C52 140 50 104 64 104" fill="none" stroke="#1d1d1f" stroke-width="2.5"/>
+        <use href="#box" x="60" y="6" width="160" height="112"/>
+        <text x="18" y="52" font-size="26">♪</text><text x="36" y="82" font-size="22">♫</text>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="cap"><span class="num">2</span><span><b>Anhören.</b> Ein blinkendes Licht heißt: neue Nachricht. Den Knopf <b>kurz drücken</b>, um sie zu hören.</span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Grünes Licht blinkt, ein Finger drückt, Ton kommt heraus">
+        <use href="#box" x="30" y="6" width="160" height="112"/>
+        <use href="#rays" x="62" y="56" width="60" height="60"/>
+        <g transform="translate(92 86) rotate(180)"><use href="#hand" x="-20" y="-62" width="40" height="64"/></g>
+        <use href="#waves" x="188" y="29" width="30" height="40"/>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="cap"><span class="num">3</span><span><b>Sprechen.</b> Den Knopf <b>gedrückt halten</b>, auf den Piepton warten, sprechen, dann <b>loslassen</b>.</span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Finger hält den roten Knopf, Sprechblase am Mikrofon">
+        <use href="#box" x="30" y="6" width="160" height="112"/>
+        <path d="M18 4h56a14 14 0 0 1 0 28h-4l26 -14 -30 14H18a14 14 0 0 1 0 -28z" fill="#fff" stroke="#1d1d1f" stroke-width="2"/>
+        <text x="46" y="23" font-size="12" font-weight="700" text-anchor="middle">Hallo!</text>
+        <g transform="translate(92 86) rotate(180)"><use href="#hand" x="-20" y="-62" width="40" height="64"/></g>
+        <use href="#watch" x="166" y="122" width="34" height="38"/>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="cap"><span class="num">4</span><span>Die Box spielt die Aufnahme noch einmal ab. Bis zum Ende anhören: Sie wird <b>gesendet</b>. Während der Wiedergabe drücken: Sie wird <b>verworfen</b>.</span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Links: Wiedergabe endet, Nachricht gesendet. Rechts: Drücken während der Wiedergabe, Nachricht im Papierkorb">
+        <g transform="translate(6 2) scale(.55)">
+          <use href="#box" x="0" y="0" width="160" height="112"/>
+          <use href="#waves" x="158" y="23" width="30" height="40"/>
+        </g>
+        <path d="M50 74V100" stroke="#1d1d1f" stroke-width="2.4" marker-end="url(#ah)"/>
+        <path d="M30 126L74 108L62 146L52 128Z M52 128L74 108" fill="#fff" stroke="#1d1d1f" stroke-width="2.2" stroke-linejoin="round"/>
+        <text x="84" y="138" font-size="22" font-weight="800" fill="#2f8f4a">✓</text>
+
+        <g transform="translate(116 2) scale(.55)">
+          <use href="#box" x="0" y="0" width="160" height="112"/>
+          <use href="#waves" x="158" y="23" width="30" height="40"/>
+          <g transform="translate(62 80) rotate(180)"><use href="#hand" x="-20" y="-62" width="40" height="64"/></g>
+        </g>
+        <path d="M198 74V100" stroke="#1d1d1f" stroke-width="2.4" marker-end="url(#ah)"/>
+        <g fill="#fff" stroke="#1d1d1f" stroke-width="2.2" stroke-linejoin="round">
+          <path d="M186 112h24l-3 36h-18z"/><path d="M182 110h32M192 110v-4h12v4" fill="none"/>
+          <path d="M193 118v24M198 118v24M203 118v24" stroke-width="1.4"/>
+        </g>
+        <text x="160" y="138" font-size="22" font-weight="800" fill="#c8313b">✗</text>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="cap"><span class="num">5</span><span>Auf den Handys kommt sie als Signal-Sprachnachricht an. 🎧 heißt: Die Box hat sie abgespielt.</span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Handy mit einer Sprachnachricht und Kopfhörer-Reaktion">
+        <use href="#phone" x="70" y="8" width="80" height="150"/>
+        <text x="110" y="34" font-size="8" font-weight="700" text-anchor="middle">Familie</text>
+        <line x1="78" y1="39" x2="142" y2="39" stroke="#1d1d1f" stroke-width=".8"/>
+        <rect x="82" y="48" width="48" height="18" rx="8" fill="#e1e3e8"/>
+        <path d="M88 52l7 5 -7 5z" fill="#1d1d1f"/>
+        <g fill="#1d1d1f"><rect x="99" y="54" width="2" height="6"/><rect x="103" y="52" width="2" height="10"/><rect x="107" y="55" width="2" height="4"/><rect x="111" y="51" width="2" height="12"/><rect x="115" y="54" width="2" height="6"/><rect x="119" y="53" width="2" height="8"/><rect x="123" y="55" width="2" height="4"/></g>
+        <rect x="90" y="78" width="48" height="18" rx="8" fill="#2c6bed"/>
+        <path d="M96 82l7 5 -7 5z" fill="#fff"/>
+        <g fill="#fff"><rect x="107" y="84" width="2" height="6"/><rect x="111" y="82" width="2" height="10"/><rect x="115" y="85" width="2" height="4"/><rect x="119" y="81" width="2" height="12"/><rect x="123" y="84" width="2" height="6"/><rect x="127" y="83" width="2" height="8"/><rect x="131" y="85" width="2" height="4"/></g>
+        <circle cx="132" cy="100" r="6" fill="#fff" stroke="#1d1d1f" stroke-width="1"/>
+        <text x="132" y="103" font-size="7" text-anchor="middle">🎧</text>
+        <text x="186" y="112" font-size="24" text-anchor="middle">🎧</text>
+        <path d="M172 106L142 101" stroke="#1d1d1f" stroke-width="2" marker-end="url(#ah)"/>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="cap"><span class="num">💡</span><span><b>Was die Lichter bedeuten</b></span></div>
+      <div class="legend">
+        <div>
+          <svg viewBox="0 0 170 116" aria-hidden="true"><use href="#box" x="5" y="2" width="160" height="112"/><use href="#rays" x="37" y="52" width="60" height="60"/></svg>
+          <span><b>Blinkt:</b> neue Nachricht. Kurz drücken zum Anhören.</span>
+        </div>
+        <div>
+          <svg viewBox="0 0 170 116" aria-hidden="true"><use href="#box" x="5" y="2" width="160" height="112"/><use href="#glow" x="37" y="52" width="60" height="60"/></svg>
+          <span><b>Leuchtet:</b> Nachrichten warten.</span>
+        </div>
+        <div>
+          <svg viewBox="0 0 170 116" aria-hidden="true"><use href="#box" x="5" y="2" width="160" height="112"/><use href="#rays" x="37" y="52" width="60" height="60"/><use href="#rays" x="73" y="52" width="60" height="60"/></svg>
+          <span><b>Beide blinken:</b> Die Box muss eingerichtet werden. Siehe Rückseite.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="help"><span style="font-size:20pt">⏳</span><span><b>Eine Nachricht nach der anderen.</b> Nach dem Senden erst die Antwort abwarten und anhören. Wenn Sie vorher noch einmal senden, ertönt ein Fehlerton.</span></div>
+
+  <footer><span>Button Box · Hexis Engineering</span><span>Illustrationen und Text mit KI-Unterstützung erstellt.</span></footer>
+</section>
+
+<!-- ============ PAGE 2 ============ -->
+<section class="page">
+  <header>
+    <h1>Neues WLAN oder neu einrichten</h1>
+    <p>Umgezogen, neuer Router oder hängt etwas? Richten Sie die Box neu ein. Ihre Gruppen bleiben erhalten.</p>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="cap"><span class="num">1</span><span>Den Stecker der Box <b>ziehen</b>.</span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Stecker aus der Steckdose gezogen">
+        <use href="#wall" x="0" y="112" width="12" height="60"/>
+        <rect x="34" y="132" width="22" height="16" rx="3" fill="#1d1d1f"/>
+        <path d="M34 136h-10M34 144h-10" stroke="#1d1d1f" stroke-width="2.4"/>
+        <path d="M56 140C62 140 56 104 64 104" fill="none" stroke="#1d1d1f" stroke-width="2.5"/>
+        <path d="M26 158H50" stroke="#1d1d1f" stroke-width="2.4" marker-end="url(#ah)"/>
+        <use href="#box" x="60" y="6" width="160" height="112"/>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="cap"><span class="num">2</span><span><b>Grün gedrückt halten</b> und wieder einstecken. <b>Weiter halten.</b></span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Finger hält Grün, während der Stecker eingesteckt wird">
+        <use href="#wall" x="0" y="112" width="12" height="60"/>
+        <rect x="14" y="132" width="22" height="16" rx="3" fill="#1d1d1f"/>
+        <path d="M36 140C52 140 50 104 64 104" fill="none" stroke="#1d1d1f" stroke-width="2.5"/>
+        <path d="M50 158H24" stroke="#1d1d1f" stroke-width="2.4" marker-end="url(#ah)"/>
+        <use href="#box" x="60" y="6" width="160" height="112"/>
+        <g transform="translate(122 86) rotate(180)"><use href="#hand" x="-20" y="-62" width="40" height="64"/></g>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="cap"><span class="num">3</span><span>Etwa <b>45 Sekunden</b> weiter halten, bis <b>beide Lichter blinken</b>. Dann loslassen.</span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Beide Lichter blinken nach etwa 45 Sekunden">
+        <use href="#box" x="30" y="6" width="160" height="112"/>
+        <use href="#rays" x="62" y="56" width="60" height="60"/>
+        <use href="#rays" x="98" y="56" width="60" height="60"/>
+        <g transform="translate(92 86) rotate(180)"><use href="#hand" x="-20" y="-62" width="40" height="64"/></g>
+        <use href="#watch" x="160" y="114" width="44" height="48"/>
+        <text x="182" y="162" font-size="11" font-weight="800" text-anchor="middle">45 s</text>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="cap"><span class="num">4</span><span>Das Handy mit dem WLAN der Box verbinden. Name und Passwort: siehe Karte unten.</span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Handy verbindet sich mit dem WLAN der Box">
+        <use href="#phone" x="70" y="8" width="80" height="150"/>
+        <use href="#wifi" x="98" y="30" width="24" height="20"/>
+        <rect x="80" y="60" width="60" height="16" rx="3" fill="#fff" stroke="#1d1d1f" stroke-width="1.4"/>
+        <text x="84" y="71" font-size="7">button-box-…</text>
+        <rect x="80" y="82" width="60" height="16" rx="3" fill="#fff" stroke="#1d1d1f" stroke-width="1.4"/>
+        <text x="84" y="94" font-size="10" letter-spacing="1">••••••</text>
+        <rect x="88" y="108" width="44" height="14" rx="7" fill="#1d1d1f"/>
+        <text x="110" y="118" font-size="7" fill="#fff" text-anchor="middle">Verbinden</text>
+        <use href="#box" x="164" y="100" width="54" height="38"/>
+        <use href="#wifi" x="180" y="80" width="22" height="18"/>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="cap"><span class="num">5</span><span>Eine Seite öffnet sich. <b>Ihr eigenes WLAN</b> auswählen und dessen Passwort eingeben.</span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Handy mit einer Liste von WLANs, eines ausgewählt">
+        <use href="#phone" x="70" y="8" width="80" height="150"/>
+        <g stroke="#1d1d1f" stroke-width="1.2" fill="#fff">
+          <rect x="80" y="28" width="60" height="14" rx="2"/>
+          <rect x="80" y="46" width="60" height="14" rx="2" fill="#dfe9ff" stroke-width="2"/>
+          <rect x="80" y="64" width="60" height="14" rx="2"/>
+        </g>
+        <g fill="#9aa0a8"><rect x="96" y="33" width="34" height="4" rx="2"/><rect x="96" y="69" width="28" height="4" rx="2"/></g>
+        <use href="#wifi" x="83" y="31" width="10" height="9"/><use href="#wifi" x="83" y="49" width="10" height="9"/><use href="#wifi" x="83" y="67" width="10" height="9"/>
+        <text x="96" y="56" font-size="7" font-weight="700">Ihr WLAN</text>
+        <text x="134" y="57" font-size="9" font-weight="800" fill="#2f8f4a" text-anchor="middle">✓</text>
+        <rect x="80" y="88" width="60" height="16" rx="3" fill="#fff" stroke="#1d1d1f" stroke-width="1.4"/>
+        <text x="84" y="100" font-size="10" letter-spacing="1">••••••</text>
+        <rect x="88" y="112" width="44" height="14" rx="7" fill="#1d1d1f"/>
+        <text x="110" y="122" font-size="7" fill="#fff" text-anchor="middle">Verbinden</text>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="cap"><span class="num">6</span><span>Wieder im eigenen WLAN die <b>Adresse</b> von der Karte öffnen. Signal schon verbunden? <b>Überspringen.</b> Die Knöpfe prüfen, dann <b>Finish setup</b> drücken.</span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Handy-Browser mit der Einrichtungsseite und dem Knopf Finish setup">
+        <use href="#phone" x="70" y="8" width="80" height="150"/>
+        <rect x="78" y="20" width="64" height="12" rx="6" fill="#fff" stroke="#1d1d1f" stroke-width="1.2"/>
+        <text x="110" y="28.5" font-size="5.6" text-anchor="middle">button-box-….local</text>
+        <text x="82" y="48" font-size="7.5" font-weight="700">Signal</text>
+        <text x="138" y="48" font-size="9" font-weight="800" fill="#2f8f4a" text-anchor="end">✓</text>
+        <line x1="80" y1="54" x2="140" y2="54" stroke="#c4c7cc" stroke-width="1"/>
+        <circle cx="86" cy="66" r="4.5" fill="#3dbb5d" stroke="#1d1d1f" stroke-width="1"/>
+        <rect x="96" y="63" width="40" height="5" rx="2.5" fill="#9aa0a8"/>
+        <circle cx="86" cy="80" r="4.5" fill="#e0443e" stroke="#1d1d1f" stroke-width="1"/>
+        <rect x="96" y="77" width="34" height="5" rx="2.5" fill="#9aa0a8"/>
+        <rect x="82" y="110" width="56" height="16" rx="8" fill="#1d1d1f"/>
+        <text x="110" y="121" font-size="7.5" fill="#fff" font-weight="700" text-anchor="middle">Finish setup</text>
+        <g transform="translate(118 132) rotate(180) scale(.7)"><use href="#hand" x="-20" y="-62" width="40" height="64"/></g>
+      </svg>
+    </div>
+
+    <div class="panel">
+      <div class="cap"><span class="num">7</span><span>Die Melodie spielt und die Lichter hören auf zu blinken. <b>Fertig!</b></span></div>
+      <svg viewBox="0 0 220 165" role="img" aria-label="Box spielt die Melodie, Lichter ruhig">
+        <use href="#box" x="30" y="20" width="160" height="112"/>
+        <text x="8" y="60" font-size="26">♪</text><text x="194" y="56" font-size="22">♫</text>
+        <text x="110" y="160" font-size="22" font-weight="800" fill="#2f8f4a" text-anchor="middle">✓</text>
+      </svg>
+    </div>
+
+    <div class="card">
+      <div><b>WLAN-Name der Box</b><span class="blank"></span></div>
+      <div><b>WLAN-Passwort der Box</b><span class="blank"></span></div>
+      <div><b>Einrichtungsadresse</b>http://button-box-<span class="blank" style="min-width:22mm;height:auto"></span>.local/</div>
+      <small>Diese Seite bei der Box aufbewahren. Mit dem Passwort kann jede Person in der Nähe die Einrichtung ändern.</small>
+    </div>
+  </div>
+
+  <div class="help">
+    <span style="font-size:20pt">☎</span>
+    <span><b>Beide Lichter blinken, ohne dass Sie neu eingerichtet haben?</b> Die Box hat ihr WLAN oder die Signal-Verbindung verloren. Bitte anrufen: <span class="blank"></span></span>
+  </div>
+
+  <footer><span>Button Box · Hexis Engineering</span><span>Illustrationen und Text mit KI-Unterstützung erstellt.</span></footer>
+</section>
+
+</body>
+</html>
