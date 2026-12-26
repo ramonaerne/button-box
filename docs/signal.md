@@ -6,8 +6,8 @@ an existing Signal account (like Signal Desktop), using
 boxes are unaffected: the messenger is fixed per box in `/etc/messagebox/env`.
 
 Status: implemented and unit-tested; the signal-cli protocol was checked on a
-laptop (2026-12-02, below); **not yet verified on a Raspberry Pi**.
-See [What still needs a hardware check](#what-still-needs-a-hardware-check).
+laptop (2026-12-02) and the box was verified on a two-button Zero 2 W
+(2026-12-26). See [Hardware check](#hardware-check) for what is still open.
 
 ## How it differs from WhatsApp
 
@@ -128,12 +128,27 @@ signal-cli 0.14.10 on x86_64, driven through the box's own client code
 - Removing the device on the phone: signal-cli drops the account, so
   `logged_out` reports true and the relink watch sees "not authenticated".
 
-## What still needs a hardware check
+## Hardware check
 
-- Memory and CPU of the signal-cli daemon on a Zero 2 W next to the box services,
-  and that the pinned arm64 libsignal loads.
-- Linking by scanning the QR code from the setup page.
-- Receiving and playing a voice note in a group; iPhone senders.
+Verified on a two-button Zero 2 W (Debian trixie, 415 MB RAM) on 2026-12-26:
+
+- Install: Java 25 and the pinned arm64 libsignal load; the daemon starts.
+- Linking by scanning the QR code from the setup page, then choosing chats
+  and Finish setup.
+- Receiving and playing a voice note in a group, on both buttons; the sender
+  sees the 🎧 reaction.
+- Sending from both buttons, including discard by a press during review.
+- Listened notices from Signal "viewed" receipts.
+- Recipient refresh.
+
+Memory is the limit: with signal-cli and the box services running, about
+300 MB sits in zram swap. Each ffmpeg start then takes seconds, so the pause
+between releasing the button and the review is about 2 to 5 s (the mic filter
+run), and a group send takes about 10 s (hence the whoosh at approval). A
+128 MB heap did not help noticeably.
+
+Still open:
+
+- A green-hold reset keeps the Signal link.
 - Unlink from the box ("Link a different account").
-- Recipient refresh: the phone's contact and group sync arriving within the
-  short receive window.
+- iPhone senders.
