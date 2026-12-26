@@ -78,7 +78,8 @@ _SECURITY_HEADERS = (
         "Content-Security-Policy",
         "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; "
         "form-action 'self'; object-src 'none'; script-src 'self'; "
-        "style-src 'self'; connect-src 'self'",
+        # data: images carry the Signal link QR code; <img> SVGs cannot run script.
+        "style-src 'self'; connect-src 'self'; img-src 'self' data:",
     ),
     ("X-Content-Type-Options", "nosniff"),
     ("X-Frame-Options", "DENY"),

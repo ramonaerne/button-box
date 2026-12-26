@@ -92,7 +92,8 @@ function brandSignal() {
 
 function configureSignalLinkForm() {
   const phone = document.getElementById("whatsapp-phone");
-  phone.required = false;
+  // Disabled, not just hidden: its "+" value fails the pattern and would block submit invisibly.
+  phone.disabled = true;
   phone.hidden = true;
   document.getElementById("whatsapp-phone-label").hidden = true;
   document.getElementById("phone-help").hidden = true;
