@@ -148,6 +148,35 @@ class SignalClientTests(unittest.TestCase):
         down = FakeRpc({"listAccounts": signal_client.SignalError("daemon_unavailable")})
         self.assertIsNone(signal_client.logged_out(rpc=down))
 
+    def store_account(self, root, registered):
+        data = Path(root) / "data"
+        data.mkdir(parents=True)
+        (data / "accounts.json").write_text(json.dumps(
+            {"accounts": [{"path": "345040", "number": "+31612345678"}], "version": 2}))
+        (data / "345040").write_text(json.dumps({"registered": registered}))
+
+    def test_an_account_that_missed_the_network_at_start_is_unknown_not_logged_out(self):
+        empty = FakeRpc(accounts=[])
+        for registered, logged_out, linked, check in ((True, None, None, 1), (False, True, False, 0)):
+            with self.subTest(registered=registered), tempfile.TemporaryDirectory() as root, \
+                 mock.patch.object(signal_client, "DATA_DIR", Path(root)):
+                self.store_account(root, registered)
+                self.assertIs(signal_client.logged_out(rpc=empty), logged_out)
+                self.assertIs(signal_client.linked(rpc=empty), linked)
+                self.assertEqual(signal_client.wait_loaded(rpc=empty), check)
+        with tempfile.TemporaryDirectory() as root, \
+             mock.patch.object(signal_client, "DATA_DIR", Path(root)):
+            self.assertEqual(signal_client.wait_loaded(rpc=empty), 0)  # Fresh box: nothing to load.
+            self.assertEqual(signal_client.wait_loaded(rpc=FakeRpc()), 0)
+
+    def test_the_start_check_waits_for_the_daemon_then_gives_up(self):
+        down = FakeRpc({"listAccounts": signal_client.SignalError("daemon_unavailable")})
+        now = [0.0]
+        result = signal_client.wait_loaded(
+            10, rpc=down, sleep=lambda seconds: now.__setitem__(0, now[0] + seconds),
+            clock=lambda: now[0])
+        self.assertEqual(result, 1)
+
 
 class SignalReceiveTests(unittest.TestCase):
     def setUp(self):

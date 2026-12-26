@@ -105,6 +105,12 @@ On channel boxes `messagebox-relink-watch.timer` asks the daemon every 5
 minutes. Two clear "not linked" answers in a row (the phone removed the box, or
 Signal unlinked it after 30 days without the phone) reopen setup on the current
 Wi-Fi, as for WhatsApp. A daemon that is down counts as unknown, never as logged out.
+signal-cli checks the account with the server when it starts. Without network
+(router still booting, or the reset gesture switching to the hotspot) it runs on
+without the account and never retries. The box then reports "not loaded", also
+unknown, and the service's start check fails so systemd restarts the daemon
+every 30 s until the account loads. A device removed on the phone is marked
+unregistered on disk and still counts as logged out.
 
 ## Chat IDs
 

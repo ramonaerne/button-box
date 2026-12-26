@@ -240,6 +240,9 @@ class SignalLinkEngine:
             try:
                 if signal_client.accounts(rpc=self.rpc):
                     raise PairingError("unlink_current_account_first")
+                if signal_client.local_account_pending():
+                    # The daemon is still (re)loading the linked account; never link over it.
+                    raise PairingError("whatsapp_not_ready")
                 result = self.rpc("startLink")
             except SignalError:
                 return self._set_state("failed", error="PAIRING_UNAVAILABLE",

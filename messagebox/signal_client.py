@@ -15,6 +15,7 @@ import json
 import os
 import re
 import socket
+import time
 from pathlib import Path
 
 from messagebox.contacts import SIGNAL_GROUP_JID, SIGNAL_PERSON_JID
@@ -119,13 +120,48 @@ def account(*, rpc=call):
     """The single linked account: (selector for "account" params, own person JID)."""
     found = accounts(rpc=rpc)
     if not found:
-        raise SignalError("not_linked")
+        raise SignalError("not_loaded" if local_account_pending() else "not_linked")
     if len(found) != 1:
         # Never guess which account sends: the box is linked to exactly one.
         raise SignalError("multiple_accounts")
     entry = found[0]
     own = person_jid(entry["aci"]) if entry["aci"] and _UUID.fullmatch(entry["aci"]) else None
     return entry["number"] or entry["aci"], own
+
+
+def local_account_pending(data_dir=None):
+    """True when signal-cli stores a registered account that the daemon did not load.
+
+    signal-cli marks a device removed on the phone as unregistered on disk and
+    then skips it; an account whose start-up check failed (no network) stays
+    registered and is simply missing from the running daemon until a restart.
+    """
+    data = Path(data_dir or DATA_DIR) / "data"
+    try:
+        listed = json.loads((data / "accounts.json").read_text(encoding="utf-8"))["accounts"]
+        return any(
+            json.loads((data / Path(entry["path"]).name).read_text(encoding="utf-8"))
+            .get("registered") is True
+            for entry in listed
+        )
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError, KeyError, TypeError):
+        return True  # Unreadable is unknown, never "logged out".
+
+
+def wait_loaded(timeout=240, *, rpc=call, sleep=time.sleep, clock=time.monotonic):
+    """Exit status for the daemon's ExecStartPost: 1 if it came up without its account."""
+    deadline = clock() + timeout
+    while True:
+        try:
+            found = accounts(rpc=rpc)
+            break
+        except (SignalError, OSError):
+            if clock() >= deadline:
+                return 1
+            sleep(2)
+    return 1 if not found and local_account_pending() else 0
 
 
 def person_jid(aci):
@@ -284,9 +320,12 @@ def attachment_path(attachment_id, directory=ATTACHMENTS_DIR):
 def linked(*, rpc=call):
     """True when exactly one account is linked, False when none, None when unknown."""
     try:
-        return len(accounts(rpc=rpc)) == 1
+        found = accounts(rpc=rpc)
     except SignalError:
         return None
+    if not found and local_account_pending():
+        return None
+    return len(found) == 1
 
 
 def logged_out(*, rpc=call):
@@ -309,3 +348,9 @@ def logged_out(*, rpc=call):
             return True
         return None
     return False
+
+
+if __name__ == "__main__":
+    # messagebox-signal.service ExecStartPost: failing makes systemd restart the
+    # daemon, which retries loading an account that missed the network at start.
+    raise SystemExit(wait_loaded())

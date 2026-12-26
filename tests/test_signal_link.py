@@ -110,6 +110,13 @@ class SignalLinkEngineTests(unittest.TestCase):
         self.assertEqual((state["status"], state["safe_error"]), ("ready", None))
         self.assertEqual(state["phone_hint"], "Signal number ending in 5678")
 
+    def test_no_new_link_while_the_daemon_has_not_loaded_the_stored_account(self):
+        with mock.patch.object(signal_client, "local_account_pending", return_value=True):
+            with self.assertRaises(PairingError) as raised:
+                self.engine.start(None)
+        self.assertEqual(str(raised.exception), "whatsapp_not_ready")
+        self.assertNotIn("startLink", self.daemon.calls)
+
     def test_cancel_discards_a_link_approved_afterwards(self):
         self.engine.start(None)
         self.assertEqual(self.engine.cancel()["status"], "idle")

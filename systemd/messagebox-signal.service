@@ -21,8 +21,14 @@ RuntimeDirectoryMode=0700
 ExecCondition=/bin/sh -c 'test "$MSGBOX_TRANSPORT" = signal'
 ExecStartPre=/usr/bin/test -x /usr/local/bin/signal-cli
 ExecStart=/usr/local/bin/signal-cli --data-dir /var/lib/messagebox/signal-cli --scrub-log daemon --socket /run/messagebox-signal/socket --receive-mode manual --no-receive-stdout --ignore-stories --ignore-avatars --ignore-stickers
+# Without network at start, signal-cli runs on without its account and never
+# retries. The check fails then, and Restart=always starts the daemon again.
+Environment=PYTHONPATH=/opt/messagebox
+ExecStartPost=/usr/bin/python3 -m messagebox.signal_client
+# Java needs well over the default 90 s on a Zero 2 W; the check waits up to 240 s.
+TimeoutStartSec=300
 Restart=always
-RestartSec=5
+RestartSec=30
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
