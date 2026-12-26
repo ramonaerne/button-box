@@ -213,7 +213,7 @@ def defaults(environ=None):
         ZoneInfo(timezone)
     except (ZoneInfoNotFoundError, ValueError):
         timezone = "UTC"
-    return {
+    document = {
         **QUIET_DEFAULTS,
         "version": SCHEMA_VERSION,
         "revision": 0,
@@ -239,6 +239,10 @@ def defaults(environ=None):
         "announce_messages_voice": False,
         "sends_per_reply": 0,
     }
+    if environ.get("MSGBOX_CHANNEL_PINS"):
+        # Channel buttons always record on hold; show that, with review so a press can discard.
+        document.update(recording_mode="hold_release", talk_mode="hold")
+    return document
 
 
 def normalize_recording_settings(document):

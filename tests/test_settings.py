@@ -50,6 +50,15 @@ class SettingsStoreTests(unittest.TestCase):
         self.assertFalse(document["nfc_confirmation_beep"])
         self.assertTrue(document["swoosh_sound_enabled"])
 
+    def test_channel_boxes_default_to_hold_with_review_and_others_keep_tap(self):
+        channel = defaults({"TZ": "UTC", "MSGBOX_CHANNEL_PINS": "25:24,8:23"})
+        self.assertEqual((channel["talk_mode"], channel["review_before_send"], channel["recording_mode"]),
+                         ("hold", True, "hold_release"))
+        validate(channel)
+        single = defaults({"TZ": "UTC"})
+        self.assertEqual((single["talk_mode"], single["review_before_send"], single["recording_mode"]),
+                         ("tap", True, "tap_review"))
+
     def test_fresh_store_uses_new_defaults_and_saved_choices_are_unchanged(self):
         store = SettingsStore(self.path, environ={"TZ": "UTC"})
         fresh, warning = store.load()

@@ -178,7 +178,7 @@ without effect. Older boxes skip it and report it in `ignored_settings`.
 ## Recording modes
 
 `talk_mode` is `tap` or `hold`; `review_before_send` is boolean. Fresh settings
-use tap with review on. Legacy-only saved settings map `tap_review` to tap with
+use tap with review on; channel boxes (`MSGBOX_CHANNEL_PINS`) use hold with review on. Legacy-only saved settings map `tap_review` to tap with
 review, and `hold_release` to hold without review; loading preserves revision
 and does not rewrite the saved file. The new pair is authoritative when both
 interfaces are present. Partial new pairs and invalid known values are rejected.
