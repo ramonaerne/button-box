@@ -164,7 +164,8 @@ class SignalLinkEngine:
     def _reconcile_account(self):
         """Adopt an account linked outside setup; retire one removed on the phone."""
         state = self._load_state()
-        if state["status"] not in {"idle", "ready"}:
+        # "expired" too: a link the phone approved while the old process died.
+        if state["status"] not in {"idle", "expired", "ready"}:
             return
         now = self.clock()
         if now - self._checked_at < 30:
@@ -172,14 +173,17 @@ class SignalLinkEngine:
         self._checked_at = now
         with self._lock:
             state = self._load_state()
-            if state["status"] == "idle":
+            if state["status"] in {"idle", "expired"}:
                 try:
                     found = signal_client.accounts(rpc=self.rpc)
                 except SignalError:
                     return
                 if len(found) == 1:
                     self._set_state("ready", phone_hint=_phone_hint(found[0]["number"]))
-                    self._remember_account()
+                    if (self.root / "previous-account").exists():
+                        self._settle_account()
+                    else:
+                        self._remember_account()
             elif state["status"] == "ready":
                 if signal_client.logged_out(rpc=self.rpc) is not True:
                     return

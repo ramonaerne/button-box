@@ -1446,4 +1446,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
-    main()
+    # Run the imported module, not __main__: signal_link raises that module's
+    # PairingError, and the handler must catch the same class.
+    from messagebox.onboarding.whatsapp import main as _main
+    _main()

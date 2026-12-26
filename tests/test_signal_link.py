@@ -101,6 +101,15 @@ class SignalLinkEngineTests(unittest.TestCase):
         state = restarted.public_state(check=False)
         self.assertEqual((state["status"], state["safe_error"]), ("expired", "PAIRING_INTERRUPTED"))
 
+    def test_a_link_approved_while_the_process_died_is_adopted_after_restart(self):
+        self.engine.start(None)
+        self.daemon.linked = True  # The phone approved; the waiting thread died with the process.
+        restarted = self.make_engine(Path(self.temporary.name))
+        self.assertEqual(restarted.public_state(check=False)["status"], "expired")
+        state = restarted.public_state()
+        self.assertEqual((state["status"], state["safe_error"]), ("ready", None))
+        self.assertEqual(state["phone_hint"], "Signal number ending in 5678")
+
     def test_cancel_discards_a_link_approved_afterwards(self):
         self.engine.start(None)
         self.assertEqual(self.engine.cancel()["status"], "idle")
