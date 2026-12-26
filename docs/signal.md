@@ -18,7 +18,7 @@ See [What still needs a hardware check](#what-still-needs-a-hardware-check).
 | Receiving | `wacli sync` + poller | one subscription to the signal-cli daemon, attachments delivered with the message |
 | Voice note format sent | Ogg/Opus | AAC in MP4 (`.m4a`), sent with signal-cli's voice-note flag |
 | "Played" for the sender | 🎧 reaction | 🎧 reaction (same) |
-| Listened notices on the box | WhatsApp "played" receipts via webhook | Signal "viewed" receipts (only if the listener has read receipts on) |
+| Listened notices on the box | WhatsApp "played" receipts via webhook | Signal "viewed" receipts (only if the listener has read receipts on; off with `MSGBOX_LISTENED_NOTICES=0`) |
 | "Recording…" while recording | yes | none (Signal has no recording indicator) |
 
 ## Install

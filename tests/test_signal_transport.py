@@ -223,6 +223,14 @@ class SignalReceiveTests(unittest.TestCase):
         self.assertEqual(signal_runtime.handle_receipt(delivery, PERSON, store,
                                                        profiles_path=contacts), 0)
 
+    def test_listened_notices_can_be_turned_off(self):
+        store = ReceiptStore(str(self.root / "listened"))
+        store.track_sent("1700000000555", PERSON, local_message_id="m1", flow="reply")
+        receipt = {"receiptMessage": {"isViewed": True, "timestamps": [1700000000555]}}
+        with mock.patch.object(signal_runtime, "LISTENED_NOTICES", False):
+            self.assertEqual(signal_runtime.handle_receipt(
+                receipt, PERSON, store, profiles_path=self.root / "contacts.json"), 0)
+
     def test_subscription_notifications_are_unwrapped(self):
         envelope = {"sourceUuid": ACI}
         wrapped = {"method": "receive", "params": {"subscription": 0, "result": {"envelope": envelope}}}

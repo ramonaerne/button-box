@@ -23,6 +23,8 @@ LISTENED_DIR = STATE_DIR / "listened-receipts"
 LISTENED_FALLBACK_WAV = os.environ.get(
     "MSGBOX_LISTENED_FALLBACK_WAV", str(sound_pack.voice_path("listened", "jessica")),
 )
+# 0 turns off "Your message was heard!" announcements; the phone's 🎧 is unaffected.
+LISTENED_NOTICES = os.environ.get("MSGBOX_LISTENED_NOTICES", "1") != "0"
 
 
 class _Lines:
@@ -77,7 +79,8 @@ def _remove_attachments(attachments, directory):
 
 def handle_receipt(envelope, sender, store, *, profiles_path=CONTACTS_FILE):
     receipt = envelope.get("receiptMessage")
-    if not isinstance(receipt, dict) or receipt.get("isViewed") is not True:
+    if (not LISTENED_NOTICES or not isinstance(receipt, dict)
+            or receipt.get("isViewed") is not True):
         return 0
     queued = 0
     for timestamp in receipt.get("timestamps") or []:
