@@ -53,7 +53,8 @@ if [ -x "$INSTALL_PATH" ] && [ -f "$INSTALL_DIR/native/libsignal_jni.so" ] \
   exit 0
 fi
 
-TMP_DIR="$(mktemp -d)"
+# /tmp is a RAM tmpfs on trixie, too small on a 512 MB board for the ~120 MB archive.
+TMP_DIR="$(mktemp -d -p /var/tmp)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 curl -fL "$URL" -o "$TMP_DIR/$ARCHIVE"
